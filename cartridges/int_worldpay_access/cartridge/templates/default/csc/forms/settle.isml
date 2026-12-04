@@ -2,8 +2,9 @@
    <h3>Payment Capture</h3>
    <div class="card-body card-info-group"> 
       <div class="capture-form">
-         <form action="${URLUtils.url('CscSettle-SettleOrder', 'actionHrefUrlPath', pdict.actionHrefUrlPath)}" method="post">
-            <input type="hidden" name="order_no" value="${pdict.orderID}" />
+         <form action="${URLUtils.https('CscSettle-SettleOrder')}" method="post">
+            <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+            <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
             <div class="form-group">
                <button type="submit" class="dw-button dw-button-primary">${Resource.msg('partialsettle.order','worldpaybm',null)}</button>
             </div>

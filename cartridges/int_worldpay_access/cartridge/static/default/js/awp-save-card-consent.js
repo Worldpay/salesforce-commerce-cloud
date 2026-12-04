@@ -1,5 +1,29 @@
 (function () {
+  var METHOD_IDS = {
+    checkoutSdk: 'WORLDPAY_CHECKOUTSDK',
+    direct: 'CREDIT_CARD'
+  };
+
   function el(id) { return document.getElementById(id); }
+
+  function selectedPaymentMethodId() {
+    var radio = document.querySelector(
+      'input[type="radio"][name*="paymentMethod"]:checked,' +
+      'input[type="radio"][name*="selectedPaymentMethod"]:checked,' +
+      'input[type="radio"][name*="paymentMethods"]:checked'
+    );
+
+    if (radio && radio.value) {
+      return String(radio.value);
+    }
+
+    return null;
+  }
+
+  function isSupportedMethod() {
+    var methodId = selectedPaymentMethodId();
+    return methodId === METHOD_IDS.checkoutSdk || methodId === METHOD_IDS.direct;
+  }
 
   function setConsent(val) {
     var c = el('awpSaveCardConsent');
@@ -16,7 +40,7 @@
     var wrap = document.querySelector('.awp-save-card');
     if (!wrap) return;
 
-    if (useSaved && useSaved.checked) {
+    if (!isSupportedMethod() || (useSaved && useSaved.checked)) {
       wrap.classList.add('d-none');
       setCheckbox(false);
       setConsent(false);
@@ -34,10 +58,18 @@
     });
 
     document.addEventListener('change', function (e) {
-      if (e.target && (e.target.id === 'awpUseSavedCard' || e.target.id === 'awpUseNewCard')) {
+      if (e.target && (
+        e.target.id === 'awpUseSavedCard' ||
+        e.target.id === 'awpUseNewCard' ||
+        (e.target.matches && e.target.matches('input.payment-method-radio[name="dwfrm_billing_paymentMethod"]'))
+      )) {
         hideIfUsingSavedCard();
       }
     });
+
+    document.addEventListener('click', function () {
+      setTimeout(hideIfUsingSavedCard, 0);
+    }, true);
 
     hideIfUsingSavedCard();
     setConsent(cb.checked);

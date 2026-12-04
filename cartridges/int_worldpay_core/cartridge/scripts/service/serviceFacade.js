@@ -356,8 +356,12 @@ function ccAuthorizeRequestService(orderObj, request, paymentIntrument, preferen
         order = libCreateRequest.addExemptionAttributes(order, preferences);
     }
 
+    if (session.privacy.ravelinRefId) {
+        order = libCreateRequest.addDeviceSession(order, session.privacy.ravelinRefId)
+    }
+
     let orderRequestResult = validateOrderRequest(order);
-    if (orderRequestResult && orderRequestResult.error) {
+        if (orderRequestResult && orderRequestResult.error) {
         return orderRequestResult;
     }
     var responseObject = utils.serviceCall(order, null, preferences, null, orderObj.getOrderNo());

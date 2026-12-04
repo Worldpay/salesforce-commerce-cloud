@@ -5,9 +5,13 @@
          <development>
             <preference preference-id="UseOMS">false</preference>
             <preference preference-id="AutoCapture">false</preference>
+            <preference preference-id="WorldpayAPMEnabled">true</preference>
+            <preference preference-id="WorldpayAPMMerchantName"/>
+            <preference preference-id="WorldpayAPMTheme">default</preference>
+            <preference preference-id="WorldpayAPMLayout">accordion</preference>
             <preference preference-id="MerchantEntity">default</preference>
             <preference preference-id="AWPEnableConfigurableLabels">true</preference>
-            <preference preference-id="Narrative">HPP Test Transaction</preference>
+            <preference preference-id="Narrative">Test Transaction</preference>
             <preference preference-id="EnableThreeDs">true</preference>
             <preference preference-id="HPPShowCardIcons">true</preference>
             <preference preference-id="HPPShowCardholderName">true</preference>

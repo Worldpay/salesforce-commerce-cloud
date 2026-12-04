@@ -378,7 +378,9 @@ var safeDom = require('../components/safeDom');
                             // enable the placeOrder button here
                             $('body').trigger('checkout:enableButton', '.next-step-button button');
                             if (data.error) {
-                                if (data.cartError) {
+                                if (data.redirectUrl) {
+                                    safeDom.redirect(data.redirectUrl, data.isAllowedRedirect);
+                                } else if (data.cartError) {
                                     safeDom.redirect(data.redirectUrl);
                                     defer.reject();
                                 } else {
@@ -400,7 +402,10 @@ var safeDom = require('../components/safeDom');
                                         transactionId3DS: data.transactionId3DS
                                     });
                                 } else {
-                                    safeDom.redirect(data.continueUrl);
+                                    safeDom.submitRedirectForm(data.continueUrl, {
+                                        orderID: data.orderID,
+                                        orderToken: data.orderToken
+                                    });
                                 }
                                 localStorage.removeItem('narrativeValue');
                             }

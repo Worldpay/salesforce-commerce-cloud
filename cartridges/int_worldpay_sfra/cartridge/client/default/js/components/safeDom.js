@@ -15,9 +15,13 @@ function isSafeUrl(value) {
     }
 }
 
-function getRedirectUrl(value) {
+function getRedirectUrl(value, isAllowedRedirect) {
     try {
         var url = new URL(value, window.location.href);
+
+        if (isAllowedRedirect) {
+            return url.href;
+        }
 
         if (['http:', 'https:'].indexOf(url.protocol) === -1 || url.origin !== window.location.origin) {
             return null;

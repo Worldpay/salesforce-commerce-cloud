@@ -22,7 +22,7 @@
   function updateSavedCardsVisibility() {
     var selected = document.querySelector('input.payment-method-radio[name="dwfrm_billing_paymentMethod"]:checked');
     var method = selected && (selected.value || selected.getAttribute('data-method-id'));
-    var isWorldpay = method === 'Worldpay' || method === 'WORLDPAY_CHECKOUTSDK';
+    var isWorldpay = method === 'Worldpay' || method === 'WORLDPAY_CHECKOUTSDK' || method === 'CREDIT_CARD';
 
     document.querySelectorAll('.awp-saved-cards').forEach(function (el) {
       el.classList.toggle('d-none', !isWorldpay);

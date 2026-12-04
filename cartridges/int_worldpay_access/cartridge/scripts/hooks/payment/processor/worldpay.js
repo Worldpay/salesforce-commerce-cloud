@@ -11,7 +11,7 @@ const awpConstants = require('*/cartridge/scripts/common/awpConstants');
 /**
  * Handle: called at SubmitPayment
  * - For HPP (Access), we don't collect card data in SFRA.
- * - For CheckoutSDK, we must persist sessionHref (worldpaySessionState) on the PI custom attributes.
+ * - For CheckoutSDK, transient session/cardholder data stays in session privacy storage.
  *
  * @param {dw.order.Basket} basket
  * @param {Object} paymentInformation
@@ -28,25 +28,22 @@ exports.Handle = function Handle(basket, paymentInformation, paymentMethodID, re
             const pi = basket.createPaymentInstrument(paymentMethodID, basket.totalGrossPrice);
 
             if (String(paymentMethodID) === String(awpConstants.WORLDPAY_CHECKOUTSDK)) {
-                const sessionHref = paymentInformation && paymentInformation.worldpaySessionState
-                    ? String(paymentInformation.worldpaySessionState)
-                    : '';
-
-                if (sessionHref) {
-                    pi.custom.awpSessionHref = sessionHref;
-                } else { 
+                if (!(paymentInformation && paymentInformation.worldpaySessionState)) {
                     Logger.getLogger('awp').warn('CheckoutSDK Handle: missing worldpaySessionState/sessionHref on SubmitPayment');
                 }
 
-                let chn = paymentInformation && paymentInformation.wpCardholderName
-                    ? String(paymentInformation.wpCardholderName)
-                    : '';
-                chn = chn.replace(/\s+/g, ' ').trim();
-                Logger.getLogger('awp').info('CheckoutSDK Handle: read cardholder name "{0}" from paymentInformation for CheckoutSDK', chn);
-                if (chn) {
-                    pi.custom.awpCardHolderName = chn;
+                if (paymentInformation && paymentInformation.awpSaveCard) {
+                    pi.custom.awpSaveCard = true;
                 }
 
+            } else if (String(paymentMethodID) === String(awpConstants.WORLDPAY_APM)) {
+                if (!(paymentInformation && paymentInformation.worldpayApmSessionHref)) {
+                    Logger.getLogger('awp').warn('APM Handle: missing worldpayApmSessionHref on SubmitPayment');
+                } else {
+                    pi.custom.awpSessionHref = String(paymentInformation.worldpayApmSessionHref);
+                }
+
+            } else if (String(paymentMethodID) === String(awpConstants.CREDIT_CARD_WORLDPAY)) {
                 if (paymentInformation && paymentInformation.awpSaveCard) {
                     pi.custom.awpSaveCard = true;
                 }

@@ -7,5 +7,7 @@
     <include formid="addressFields" name="address"/>
 
     <field formid="paymentMethod" type="string" mandatory="true" />
+
+    <include formid="creditCardFields" name="creditCard"/>
     
 </form>

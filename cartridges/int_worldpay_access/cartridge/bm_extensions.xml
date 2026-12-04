@@ -71,4 +71,16 @@
             <parameter name="order_no" value="/order_no"/>
         </parameters>   
     </menuaction>
+    <menuaction id="order_manage_apm_payment" menupath="order" type="CSC" site="true" position="5">
+        <name xml:lang="x-default">Manage APM payment</name>
+        <short_description xml:lang="x-default">Manage APM payment</short_description>
+        <description xml:lang="x-default">Manage an Access APM payment</description>
+        <exec pipeline="CscApm" node="Manage" />
+        <sub-pipelines>
+            <pipeline name="CscApm" />
+        </sub-pipelines>
+        <parameters>
+            <parameter name="order_no" value="/order_no" />
+        </parameters>
+    </menuaction>
 </extensions>

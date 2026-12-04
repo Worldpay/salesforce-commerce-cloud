@@ -8,7 +8,6 @@
  * @return {{success: boolean}} Returns if the update was successful
  */
 function updateNotificationOrderStatus(apiOrder, notifyPayload) {
-    const Transaction = require('dw/system/Transaction');
     const eventDetails = notifyPayload.eventDetails;
     if (!apiOrder || !eventDetails) {
         return {
@@ -21,17 +20,15 @@ function updateNotificationOrderStatus(apiOrder, notifyPayload) {
         latestDownstreamReference: eventDetails.downstreamReference,
         latestTransactionReference: eventDetails.transactionReference,
         latestType: eventDetails.type,
-        latestDate: eventDetails.date,
+        latestDate: notifyPayload.eventTimestamp || eventDetails.date,
         latestAmountValue: eventDetails.amount ? eventDetails.amount.value : undefined
     };
-    
-    Transaction.wrap(function () {
-        Object.keys(customFields).forEach(function (key) {
-            if (customFields[key] !== undefined) {
-                // eslint-disable-next-line no-param-reassign
-                apiOrder.custom[key] = customFields[key];
-            }
-        });
+
+    Object.keys(customFields).forEach(function (key) {
+        if (customFields[key] !== undefined) {
+            // eslint-disable-next-line no-param-reassign
+            apiOrder.custom[key] = customFields[key];
+        }
     });
 
     return {

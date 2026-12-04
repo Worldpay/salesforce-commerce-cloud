@@ -35,12 +35,13 @@
         </isif>
         </div>
         <div>
-            <form action="${URLUtils.url('CscWorldpay-CancelOrderAction')}" method="GET">
+            <form action="${URLUtils.https('CscWorldpay-CancelOrderAction')}" method="POST">
+                <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote"/>" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote"/>"/>
                 <div class="col-lg-6 hidden-xs-down order__detail__col">
                     <div class="row">
                         <isif condition="${(order.confirmationStatus.value == pdict.statusConfirmed)|| (!(order.createdBy.equals( 'Customer'))&& order.confirmationStatus.value == 0)}">
                             <div class="columns small-12 csc-above-left">
-                                <input type="hidden" name="order_id" value="${order.orderNo}"/>
+                                <input type="hidden" name="order_id" value="<isprint value="${order.orderNo}" encoding="htmldoublequote"/>"/>
                                 <input type="hidden" name="order_status" value="true"/>
                                 <isif condition="${(order.custom.WorldpayLastEvent ==='AUTHORISED' || order.custom.WorldpayLastEvent ==='SENTFORAUTHORIZATION')}" > 
                                     <button class="dw-button dw-button-primary" type="submit">

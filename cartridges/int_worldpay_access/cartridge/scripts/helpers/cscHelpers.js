@@ -1,7 +1,100 @@
 'use strict';
 
+/* global request, session */
 const OrderMgr = require('dw/order/OrderMgr');
 const Transaction = require('dw/system/Transaction');
+
+/**
+ * Requires an authenticated agent and HTTPS; native BM operation/site permissions still apply.
+ * @this {Object}
+ * @param {Object} req - Request.
+ * @param {Object} res - Response.
+ * @param {Function} next - Next middleware.
+ */
+function validateRequest(req, res, next) {
+    try {
+        if (request.isHttpSecure() !== true || session.isUserAuthenticated() !== true) throw new Error('Agent required');
+        const csrf = require('dw/web/CSRFProtection');
+        const token = { tokenName: csrf.getTokenName(), token: csrf.generateToken() };
+        if (!token.tokenName || !token.token) throw new Error('CSRF token unavailable');
+        res.setViewData({ csrf: token });
+    } catch (e) {
+        res.setStatusCode(403);
+        res.json({ error: true, message: 'CSC access denied' });
+        this.emit('route:Complete', req, res);
+        return;
+    }
+    next();
+}
+
+/**
+ * Rejects invalid or unavailable CSRF validation before any financial processing.
+ * @this {Object}
+ * @param {Object} req - Request.
+ * @param {Object} res - Response.
+ * @param {Function} next - Next middleware.
+ */
+function validateFinancialRequest(req, res, next) {
+    try {
+        if (request.httpMethod !== 'POST' || require('dw/web/CSRFProtection').validateRequest() !== true) throw new Error('Invalid CSRF');
+    } catch (e) {
+        res.setStatusCode(403);
+        res.json({ error: true, message: 'Invalid CSRF token' });
+        this.emit('route:Complete', req, res);
+        return;
+    }
+    validateRequest.call(this, req, res, next);
+}
+
+/**
+ * Gets an existing order with a single applicable Worldpay payment, excluding gift certificates.
+ * @param {string} orderNo - Order number.
+ * @param {boolean} [apm] - Whether an APM instrument is required.
+ * @returns {dw.order.Order|null} Validated order.
+ */
+function getValidatedOrder(orderNo, apm) {
+    try {
+        const order = orderNo ? OrderMgr.getOrder(orderNo) : null;
+        if (!order) return null;
+        const instruments = order.getPaymentInstruments().toArray().filter(function (pi) {
+            return pi.paymentMethod !== 'GIFT_CERTIFICATE';
+        });
+        if (instruments.length !== 1) return null;
+        const pi = instruments[0];
+        const processor = pi.getPaymentTransaction().getPaymentProcessor();
+        if (!processor || String(processor.ID).toLowerCase() !== 'worldpay') return null;
+        if (apm ? pi.paymentMethod !== 'WORLDPAY_APM' : pi.paymentMethod === 'WORLDPAY_APM') return null;
+        return order;
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * Resolves the selected card action from a fresh query bound to the validated order.
+ * @param {dw.order.Order} order - Validated order.
+ * @param {'refund'|'settle'|'partialSettle'|'partialRefund'|'cancel'|'partialCancel'} operation - Expected card operation.
+ * @returns {Object} Resolution result.
+ */
+function resolveCardAction(order, operation) {
+    try {
+        const validatedOrder = order && getValidatedOrder(String(order.orderNo));
+        if (!validatedOrder) return { error: true };
+        const query = require('*/cartridge/scripts/service/paymentQueries').queryCscPayment(validatedOrder);
+        if (query.error) return query;
+        const href = module.exports.getCardPaymentsHref(query.raw, operation);
+        const services = require('dw/svc/LocalServiceRegistry');
+        const svc = services.createService('worldpay_access.http.worldpay.payment.post', {
+            createRequest: function () { throw new Error('CSC URL preflight only'); },
+            parseResponse: function () { return null; }
+        });
+        const base = svc.getConfiguration().getCredential().getURL();
+        if (!require('*/cartridge/scripts/util/url').getCscURL(base, href, operation)) return { error: true };
+        return { error: false, href: href, raw: query.raw, status: query.status };
+    } catch (e) {
+        return { error: true };
+    }
+}
 
 /**
  * Helper function to map accessReqType parameter to action type string
@@ -49,7 +142,7 @@ function getFormTemplate(actionType) {
 /**
  * Helper function to extract the href value from cardPayments based on action type
  * @param {Object} paymentDetailsResult - The payment details result object
- * @param {'refund' | 'settle' | 'partialSettle' | 'partialRefund'} actionType - The action type
+ * @param {'refund' | 'settle' | 'partialSettle' | 'partialRefund' | 'cancel' | 'partialCancel'} actionType - The action type
  * @returns {*} The href value from _links['payments:actionType'] or _links['cardPayments:actionType'], or null if not found
  */
 function getCardPaymentsHref(paymentDetailsResult, actionType) {
@@ -195,6 +288,10 @@ function resetPendingPartialAmount(orderId, actionType) {
 }
 
 module.exports = {
+    validateRequest: validateRequest,
+    validateFinancialRequest: validateFinancialRequest,
+    getValidatedOrder: getValidatedOrder,
+    resolveCardAction: resolveCardAction,
     getAccessRequestTypeFromRequestId: getAccessRequestTypeFromRequestId,
     getFormTemplate: getFormTemplate,
     getCardPaymentsHref: getCardPaymentsHref,

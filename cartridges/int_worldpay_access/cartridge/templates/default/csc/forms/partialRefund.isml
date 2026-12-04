@@ -1,8 +1,9 @@
 <!--- TEMPLATENAME: partialSettleOrder.isml --->
 <isdecorate template="csc/cscDecorator">
     <h3>Partial Payment Refund</h3>
-    <form action="${URLUtils.url('CscRefund-PartialRefundOrder', 'actionHrefUrlPath', pdict.actionHrefUrlPath, 'currency', pdict.currency)}" method="POST">
-        <input type="hidden" name="order_no" value="${pdict.orderID}"/>
+    <form action="${URLUtils.https('CscRefund-PartialRefundOrder')}" method="POST">
+        <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+        <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
         <input type="number" step="0.01" min ="0" id="refundAmount" name="refundAmount" required>
         <br/><br/>
         <button class="dw-button dw-button-primary mt-2" type="submit">

@@ -1,0 +1,68 @@
+<isdecorate template="csc/cscDecorator">
+    <h3>${Resource.msg('csc.apm.title','worldpaybm',null)}</h3>
+    <div class="card-body card-info-group">
+        <div class="order-details">
+            <table class="table table-bordered">
+                <tr>
+                    <td><strong>${Resource.msg('csc.apm.order.id','worldpaybm',null)}</strong></td>
+                    <td>${pdict.orderID}</td>
+                </tr>
+                <tr>
+                    <td><strong>${Resource.msg('csc.apm.payment.status','worldpaybm',null)}</strong></td>
+                    <td>${pdict.lastEvent}</td>
+                </tr>
+            </table>
+        </div>
+
+        <isif condition="${pdict.actions && pdict.actions.settle}">
+            <div class="capture-form">
+                <form action="${URLUtils.https('CscApm-Execute')}" method="post">
+                    <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="action" value="settle" />
+                    <div class="form-group">
+                        <button type="submit" class="dw-button dw-button-primary">${Resource.msg('csc.apm.action.settle','worldpaybm',null)}</button>
+                    </div>
+                </form>
+            </div>
+        </isif>
+
+        <isif condition="${pdict.actions && pdict.actions.reverse}">
+            <div class="capture-form">
+                <form action="${URLUtils.https('CscApm-Execute')}" method="post">
+                    <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="action" value="reverse" />
+                    <div class="form-group">
+                        <button type="submit" class="dw-button dw-button-primary">${Resource.msg('csc.apm.action.reverse','worldpaybm',null)}</button>
+                    </div>
+                </form>
+            </div>
+        </isif>
+
+        <isif condition="${pdict.actions && pdict.actions.partialReverse}">
+            <div class="capture-form">
+                <form action="${URLUtils.https('CscApm-Execute')}" method="post">
+                    <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
+                    <input type="hidden" name="action" value="partialReverse" />
+                    <div class="form-group">
+                        <label for="apmPartialReverseAmount">${Resource.msgf('csc.apm.partial.reverse.amount','worldpaybm',null,pdict.currency)}</label>
+                        <input id="apmPartialReverseAmount" name="amount" type="text" inputmode="decimal" required="required" />
+                    </div>
+                    <div class="form-group">
+                        <button type="submit" class="dw-button dw-button-primary">${Resource.msg('csc.apm.action.partial.reverse','worldpaybm',null)}</button>
+                    </div>
+                </form>
+            </div>
+        </isif>
+
+        <isif condition="${!pdict.actions || (!pdict.actions.settle && !pdict.actions.reverse && !pdict.actions.partialReverse)}">
+            <div class="dw-notify-error">
+                <div class="dw-body">
+                    <div class="dw-msg">${Resource.msg('csc.apm.no.actions','worldpaybm',null)}</div>
+                </div>
+            </div>
+        </isif>
+    </div>
+</isdecorate>

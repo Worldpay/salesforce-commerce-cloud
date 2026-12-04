@@ -6,6 +6,21 @@ const Logger = require('dw/system/Logger');
 const SvcReg = require('*/cartridge/scripts/service/createTokensGetSvc');
 
 /**
+ * Normalizes token list responses returned by Worldpay.
+ * @param {Object} body - Raw response body.
+ * @returns {Object[]} Token list.
+ */
+function extractTokenList(body) {
+    const embedded = body && body._embedded ? body._embedded : null;
+    const list = (embedded && (embedded.tokens || embedded.token || embedded['tokens:token']))
+        || (body && (body.tokens || body.token))
+        || [];
+
+    if (Array.isArray(list)) return list;
+    return list ? [list] : [];
+}
+
+/**
  * Retrieves the latest token by the specified namespace.
  * 
  * @param {string} namespace - The namespace to filter tokens.
@@ -20,19 +35,15 @@ function getLatestTokenByNamespace(namespace) {
             return { error: true, token: null };
         }
         const body = res.object.body;
-        let list = null;
-
-        if (body && body._embedded) {
-            list = body._embedded.tokens || body._embedded.token || [];
-        }
+        let list = extractTokenList(body);
 
         if (!list || !list.length) {
             return { error: false, token: null };
         }
 
         list.sort(function(a, b){
-            const da = new Date(a.createdAt || 0).getTime();
-            const db = new Date(b.createdAt || 0).getTime();
+            const da = new Date(a.createdAt || a.dateCreated || a.tokenCreatedAt || 0).getTime();
+            const db = new Date(b.createdAt || b.dateCreated || b.tokenCreatedAt || 0).getTime();
             return db - da;
         });
 
@@ -71,7 +82,7 @@ function deleteTokenByHref(href) {
         const svc = SvcReg.deleteTokenDeleteSvc();
         const res = svc.call({ href: href });
         if (!res || res.status !== 'OK' || !res.object) {
-            Logger.getLogger('awp').error('deleteTokenByHref: service error href={0}', href);
+            Logger.getLogger('awp').error('deleteTokenByHref: service error');
             return { error: true };
         }
         const code = res.object.code;

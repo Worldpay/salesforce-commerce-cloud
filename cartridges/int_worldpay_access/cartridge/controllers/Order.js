@@ -11,6 +11,7 @@ const URLUtils = require('dw/web/URLUtils');
 
 const OrderMgr = require('dw/order/OrderMgr');
 const Order = require('dw/order/Order');
+const PaymentMgr = require('dw/order/PaymentMgr');
 const OrderModel = require('*/cartridge/models/order');
 const Locale = require('dw/util/Locale');
 const Logger = require('dw/system/Logger');
@@ -23,6 +24,8 @@ const reportingUrlsHelper = require('*/cartridge/scripts/reportingUrls');
 const checkoutHelper = require('*/cartridge/scripts/checkout/checkoutHelpers');
 const facade = require('*/cartridge/scripts/service/serviceFacade');
 const cancelRecurring = require('*/cartridge/scripts/middleware/cancelRecurring');
+const csrfProtection = require('*/cartridge/scripts/middleware/csrf');
+const consentTracking = require('*/cartridge/scripts/middleware/consentTracking');
 
 /**
  * Maps the brand name to the corresponding SFRA brand name.
@@ -33,17 +36,20 @@ const cancelRecurring = require('*/cartridge/scripts/middleware/cancelRecurring'
 function mapBrandToSFRA(brand, firstDigit) {
     const cardBrand = (brand || '').toLowerCase();
     if (cardBrand === 'visa') return 'Visa';
+    if (cardBrand === 'visaelectron' || cardBrand === 'visa electron') return 'Visa';
     if (cardBrand === 'mastercard' || cardBrand === 'master card') return 'MasterCard';
+    if (cardBrand === 'ecmc' || cardBrand === 'mc') return 'MasterCard';
     if (cardBrand === 'amex' || cardBrand === 'american express') return 'Amex';
     if (cardBrand === 'discover') return 'Discover';
     if (cardBrand === 'diners' || cardBrand === 'diners club') return 'Diners';
     if (cardBrand === 'jcb') return 'JCB';
-    
+    if (cardBrand === 'maestro') return 'Maestro';
+
     if (firstDigit === '4') return 'Visa';
     if (firstDigit === '5') return 'MasterCard';
     if (firstDigit === '3') return 'Amex';
     if (firstDigit === '6') return 'Discover';
-    return 'Visa';
+    return brand || 'CREDIT_CARD';
 }
 
 /**
@@ -63,7 +69,7 @@ function get(obj, path, dflt) {
 /**
  * Retrieves the customer's profile and wallet if authenticated and registered.
  * @param {dw.order.Order} order - The order object.
- * @returns {{profile: dw.customer.CustomerProfile, wallet: dw.customer.Wallet}|null} The profile and wallet, or null if unavailable.
+ * @returns {{profile: *, wallet: dw.customer.Wallet}|null} The profile and wallet, or null if unavailable.
  */
 function getProfileWallet(order) {
     const customer = order && typeof order.getCustomer === 'function' ? order.getCustomer() : null;
@@ -112,6 +118,23 @@ function extractSelfHrefFromToken(token) {
 }
 
 /**
+ * Reduces event data to a minimal safe order summary.
+ * @param {Object[]|null} events - Raw event objects.
+ * @returns {Object[]} Safe event summary.
+ */
+function sanitizeEventsForOrder(events) {
+    if (!Array.isArray(events)) return [];
+
+    return events.map(function (event) {
+        return {
+            type: event && event.type ? String(event.type) : '',
+            outcome: event && event.outcome ? String(event.outcome) : '',
+            timestamp: event && event.timestamp ? String(event.timestamp) : ''
+        };
+    });
+}
+
+/**
  * Fetches the token detail for a given selfHref.
  * @param {string} selfHref - The self HREF of the token.
  * @returns {Object|null} The token detail object or null if not found or on error.
@@ -136,7 +159,7 @@ function fetchTokenDetail(selfHref) {
  */
 function deriveCardMeta(listPI, detail) {
     let last4 = null;
-    let brand = null;
+    let brand = (listPI && (listPI.brand || listPI.cardBrand)) ? String(listPI.brand || listPI.cardBrand) : null;
     let expMonth = null;
     let expYear = null;
     let holder = (listPI && listPI.cardHolderName) ? listPI.cardHolderName : null;
@@ -210,7 +233,9 @@ function upsertWalletPI(wallet, dupPI, cardTypeForSFRA, meta, extras) {
         const targetPI = dupPI || wallet.createPaymentInstrument(PaymentInstrument.METHOD_CREDIT_CARD);
         const tokenId = extras && extras.tokenId ? String(extras.tokenId) : '';
 
-        if (meta.last4) {
+        if (meta.cardNumber) {
+            targetPI.setCreditCardNumber(meta.cardNumber);
+        } else if (!dupPI && meta.last4) {
             const sfccMasked = '************' + meta.last4;
             targetPI.setCreditCardNumber(sfccMasked);
         }
@@ -276,6 +301,7 @@ function saveTokenToWallet(order) {
  */
 function isTokenInWallet(order, tokenId) {
     const profileWallet = getProfileWallet(order);
+    if (!profileWallet) return false;
     const { wallet } = profileWallet;
 
     const paymentIttruments = wallet.getPaymentInstruments().toArray();
@@ -321,6 +347,77 @@ function saveTokenToWalletFromPayment(order, token) {
 }
 
 /**
+ * Resolves whether the current order is allowed to save a token to wallet.
+ * @param {dw.order.Order} order - The order object.
+ * @returns {boolean} True when token saving is explicitly intended.
+ */
+function hasSaveIntent(order) {
+    let saveIntent = session.privacy.awpSaveCardIntent === 'true';
+
+    if (saveIntent || (order && order.custom && order.custom.isRecurring)) {
+        return true;
+    }
+
+    try {
+        let itSdk = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
+        while (itSdk.hasNext()) {
+            let piSdk = itSdk.next();
+            if (piSdk && piSdk.custom && piSdk.custom.awpSaveCard) {
+                return true;
+            }
+        }
+
+        let itDirect = order.getPaymentInstruments(awpConstants.CREDIT_CARD_WORLDPAY).iterator();
+        while (itDirect.hasNext()) {
+            let piDirect = itDirect.next();
+            if (piDirect && piDirect.custom && piDirect.custom.awpSaveCard) {
+                return true;
+            }
+        }
+
+        let it = order.getPaymentInstruments('CREDIT_CARD').iterator();
+        while (it.hasNext()) {
+            let pi = it.next();
+            if (pi && pi.custom && pi.custom.awpSaveCard) {
+                return true;
+            }
+        }
+    } catch (e) {
+        Logger.getLogger('awp').warn('AWPConfirm: save intent check failed: {0}', e);
+    }
+
+    return false;
+}
+
+/**
+ * Determines whether the order uses the Worldpay APM flow.
+ * @param {dw.order.Order} order - The order object.
+ * @returns {boolean} True for Worldpay APM orders.
+ */
+function isApmPaymentOrder(order) {
+    try {
+        return order.getPaymentInstruments(awpConstants.WORLDPAY_APM).iterator().hasNext();
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
+ * Determines whether the order is using the hosted payment page flow.
+ * @param {dw.order.Order} order - The order object.
+ * @returns {boolean} True for HPP orders.
+ */
+function isHostedPaymentOrder(order) {
+    try {
+        return !order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator().hasNext()
+            && !order.getPaymentInstruments(awpConstants.CREDIT_CARD_WORLDPAY).iterator().hasNext()
+            && !isApmPaymentOrder(order);
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
  * Adds access fields to the order.
  * @param {Order} order - The current order.
  * @param {Object} det - The details object containing information to add.
@@ -336,15 +433,15 @@ function addAccessFieldsToOrder(order, det) {
             ord.custom.awpNarrativeLine = narrative.line1 || null;
             ord.custom.awpAuthID = issuer.authorizationCode || null;
             ord.custom.awpSettleReference = scheme.reference || null;
-            ord.custom.awpEventsJson = det && det.events ? JSON.stringify(det.events) : '[]';
+            ord.custom.awpEventsJson = JSON.stringify(sanitizeEventsForOrder(det && det.events));
         }
     });
 }
 
-server.get('AWPConfirm', server.middleware.https, function (req, res, next) {
-    const orderID = req.querystring.orderID;
-    const orderToken = req.querystring.orderToken;
-    const order = OrderMgr.getOrder(orderID, orderToken);
+server.get('AWPConfirm', consentTracking.consent, server.middleware.https, csrfProtection.generateToken, function (req, res, next) {
+    const orderID = req.querystring.orderID ? String(req.querystring.orderID) : '';
+    const orderToken = req.querystring.orderToken ? String(req.querystring.orderToken) : '';
+    const order = (orderID && orderToken) ? OrderMgr.getOrder(orderID, orderToken) : null;
     if (!order) {
         res.redirect(URLUtils.url('Cart-Show', 'placeerror', 'Order not found'));
         return next();
@@ -355,25 +452,31 @@ server.get('AWPConfirm', server.middleware.https, function (req, res, next) {
         return next();
     }
 
-    try {
-        const txRef = (order.custom && order.custom.latestTransactionReference)
-            ? String(order.custom.latestTransactionReference)
-            : order.orderNo;
-        const q = facade.queryPaymentStatus(txRef);
-        if (q && !q.error && q.raw) {
-            addAccessFieldsToOrder(order, q.raw);
+    const isApmOrder = isApmPaymentOrder(order);
+    if (!isApmOrder) {
+        try {
+            const txRef = (order.custom && order.custom.latestTransactionReference)
+                ? String(order.custom.latestTransactionReference)
+                : order.orderNo;
+            const q = facade.queryPaymentStatus(txRef);
+            if (q && !q.error && q.raw) {
+                addAccessFieldsToOrder(order, q.raw);
+            }
+        } catch (e) {
+            Logger.getLogger('awp').error('Error querying payment status: {0}', e);
         }
-    } catch (e) {
-        Logger.getLogger('awp').error('Error querying payment status: {0}', e);
     }
 
     if (order.status.value === Order.ORDER_STATUS_CREATED ||
         order.status.value === Order.ORDER_STATUS_NEW ||
         order.status.value === Order.ORDER_STATUS_OPEN) {
 
-        const placement = checkoutHelper.placeOrder(order);
+        const placement = checkoutHelper.placeOrder(order, isApmOrder);
         if (placement.error) {
-            res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('error.technical', 'checkout', null)));
+            Logger.getLogger('awp').error('AWPConfirm: order placement failed for order {0}', order.orderNo);
+            res.redirect(isApmOrder
+                ? URLUtils.url('Cart-Show', 'placeerror', Resource.msg('error.technical', 'checkout', null))
+                : URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('error.technical', 'checkout', null)));
             return next();
         }
         checkoutHelper.sendConfirmationEmail(order, req.locale.id);
@@ -384,44 +487,47 @@ server.get('AWPConfirm', server.middleware.https, function (req, res, next) {
         }
     }
 
+    if (session.privacy.currentOrderNo === order.orderNo) {
+        delete session.privacy.currentOrderNo;
+    }
+
     const config = { numberOfLineItems: '*' };
     const currentLocale = Locale.getLocale(req.locale.id);
     const orderModel = new OrderModel(order, { config: config, countryCode: currentLocale.country, containerView: 'order' });
+    const payment = get(orderModel, 'billing.payment', null);
+    const selectedPaymentInstrument = get(orderModel, 'billing.payment.selectedPaymentInstruments.0', null);
+    const selectedPaymentMethod = selectedPaymentInstrument && selectedPaymentInstrument.paymentMethod
+        ? PaymentMgr.getPaymentMethod(selectedPaymentInstrument.paymentMethod)
+        : null;
+
+    if (payment && selectedPaymentMethod) {
+        payment.selectedPaymentMethodName = selectedPaymentMethod.name;
+    }
     const reportingURLs = reportingUrlsHelper.getOrderReportingURLs(order);
 
     if (session.privacy.awpUsedSavedCard) {
         session.privacy.awpUsedSavedCard = null;
-    } else if (order.getCustomer().getProfile()) {
-        let saveIntent = session.privacy.awpSaveCardIntent === 'true';
-        try {
-            if (!saveIntent) {
-                let itSdk = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
-                while (itSdk.hasNext()) {
-                    let piSdk = itSdk.next();
-                    if (piSdk && piSdk.custom && piSdk.custom.awpSaveCard) {
-                        saveIntent = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!saveIntent) {
-                let it = order.getPaymentInstruments('CREDIT_CARD').iterator();
-                while (it.hasNext()) {
-                    let pi = it.next();
-                    if (pi && pi.custom && pi.custom.awpSaveCard) {
-                        saveIntent = true;
-                        break;
-                    }
-                }
-            }
-        } catch (e) {
-            Logger.getLogger('awp').warn('AWPConfirm: save intent check failed: {0}', e);
+    } else {
+        const customer = order.getCustomer();
+        const profile = customer && customer.getProfile ? customer.getProfile() : null;
+        if (!profile) {
+            const passwordForm = server.forms.getForm('newPasswords');
+            passwordForm.clear();
+            res.render('checkout/confirmation/confirmation', {
+                order: orderModel,
+                returningCustomer: !!req.currentCustomer.profile,
+                passwordForm: passwordForm,
+                reportingURLs: reportingURLs,
+                orderUUID: order.getUUID()
+            });
+            return next();
         }
+
+        let saveIntent = hasSaveIntent(order);
 
         if (session.privacy.awpTokenFromPayment) {
             try {
-                const tokenObj = JSON.parse(session.privacy.awpTokenFromPayment);
+                const tokenObj = JSON.parse(String(session.privacy.awpTokenFromPayment));
                 session.privacy.awpTokenFromPayment = '';
                 if (saveIntent) {
                     saveTokenToWalletFromPayment(order, tokenObj);
@@ -432,17 +538,21 @@ server.get('AWPConfirm', server.middleware.https, function (req, res, next) {
             }
         }
 
+        session.privacy.awpSavedCardHolderName = '';
+
         session.privacy.awpSaveCardIntent = '';
 
         const beforeId = session.privacy.awpLatestTokenIdBefore || '';
 
         session.privacy.awpLatestTokenIdBefore = '';
 
-        const after = tokenFacade.getLatestTokenByNamespace('cust-' + order.getCustomer().getProfile().getCustomerNo());
-        let afterId = (after && after.token && after.token.tokenId) ? String(after.token.tokenId) : '';
-        const isTokenAlreadySaved = isTokenInWallet(order, afterId);
-        if (afterId && (afterId !== beforeId || !isTokenAlreadySaved)) {
-            saveTokenToWallet(order);
+        if (saveIntent || isHostedPaymentOrder(order)) {
+            const after = tokenFacade.getLatestTokenByNamespace('cust-' + profile.getCustomerNo());
+            let afterId = (after && after.token && after.token.tokenId) ? String(after.token.tokenId) : '';
+            const isTokenAlreadySaved = isTokenInWallet(order, afterId);
+            if (afterId && (afterId !== beforeId || !isTokenAlreadySaved)) {
+                saveTokenToWallet(order);
+            }
         }
     }
 

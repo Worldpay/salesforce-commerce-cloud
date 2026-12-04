@@ -1,0 +1,23 @@
+<iscomment> RavelinJS </iscomment>
+
+<isif condition="${pdict.ravelin.publicKey}">
+
+    <script src="${URLUtils.staticURL('/js/ravelin/ravelin-2.3.0-core+track.min.js')}"></script>
+
+    <input type="hidden" name="ravelinCollectionReference" value=""/>
+
+    <script>
+        window.postRavelinRefIdUrl = `${pdict.ravelin.postUrl}`;
+        var ravelin = new Ravelin({
+            key: `${pdict.ravelin.publicKey}`
+        });
+    
+        ravelin.core.id().then(function (collectionReference) {
+            var field = document.querySelector('input[name="ravelinCollectionReference"]');
+            if (field) {
+                field.value = collectionReference;
+            }
+        });
+    </script>
+
+</isif>

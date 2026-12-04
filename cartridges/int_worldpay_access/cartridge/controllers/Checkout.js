@@ -13,7 +13,7 @@ const URLUtils = require('dw/web/URLUtils');
 const ResourceBundle = require('*/cartridge/models/resources');
 const Transaction = require('dw/system/Transaction');
 const OrderMgr = require('dw/order/OrderMgr');
-const PaymentMgr = require('dw/order/PaymentMgr');
+const BasketMgr = require('dw/order/BasketMgr');
 const Site = require('dw/system/Site');
 
 /**
@@ -32,6 +32,20 @@ function getThreatMetrixConfig(worldpayEnv) {
 }
 
 /**
+ * Escapes JSON text for safe embedding inside a script tag.
+ * @param {string} jsonText - Raw JSON text.
+ * @returns {string} Escaped JSON text.
+ */
+function escapeJsonForScriptTag(jsonText) {
+    return String(jsonText || '{}')
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
+/**
  * Checkout-Begin : Handles cases where a payment session failed or was cancelled.
  * If a session variable indicates a pending order, it fails it and redirects the user back to placeOrder.
  */
@@ -45,6 +59,10 @@ server.prepend(
         const Resources = new ResourceBundle();
         let viewData = res.getViewData();
         viewData.Resources = Resources;
+
+        session.privacy.awpCheckoutSdkSessionHref = '';
+        session.privacy.awpCheckoutSdkCardHolderName = '';
+        session.privacy.awpSavedCardHolderName = '';
 
         const errorMessage = req.querystring.placeerror || null;
 
@@ -65,21 +83,6 @@ server.prepend(
 
             res.redirect(redirectURL);
             return next();
-        }
-
-        const methods = PaymentMgr.getActivePaymentMethods();
-
-        const list = [];
-        const it = methods && methods.iterator ? methods.iterator() : null;
-        if (it) {
-            while (it.hasNext()) {
-                let method = it.next();
-                list.push({
-                    id: method.ID,
-                    displayName: (method.getName && method.getName()) || method.ID,
-                    processorId: method.paymentProcessor ? method.paymentProcessor.ID : null
-                });
-            }
         }
 
         const worldpayCheckoutId = Site.getCurrent().getPreferences().getCustom().WorldpayCheckoutId;
@@ -105,15 +108,40 @@ server.prepend(
             CheckoutSdkOnFocusFontWeight: Site.getCurrent().getCustomPreferenceValue('CheckoutSdkOnFocusFontWeight')
         };
         const checkoutSdkStylePrefsJSON = JSON.stringify(checkoutSdkStylePrefs) || '{}';
+        const checkoutSdkStylePrefsJSONSafe = escapeJsonForScriptTag(checkoutSdkStylePrefsJSON);
+        const apmConfig = require('*/cartridge/scripts/worldpay/apm/apmConfig');
+        const partitions = apmConfig.getActivePaymentMethodPartitions();
+        const list = partitions.checkoutMethods.map(function (method) {
+            return {
+                id: method.ID,
+                displayName: (method.getName && method.getName()) || method.ID,
+                processorId: method.paymentProcessor ? method.paymentProcessor.ID : null
+            };
+        });
+        // Base checkout initializes basket addresses after this prepend middleware.
+        this.on('route:BeforeComplete', function () {
+            const worldpayApmConfig = apmConfig.getPublicConfig(BasketMgr.getCurrentBasket(), req.locale.id);
+            res.setViewData({
+                worldpayApmConfig: worldpayApmConfig,
+                worldpayApmConfigJSONSafe: escapeJsonForScriptTag(JSON.stringify(worldpayApmConfig))
+            });
+        });
 
         viewData.paymentMethods = list;
+
+        if (Site.getCurrent().getPreferences().getCustom().isRavelinJsEnabled && Site.getCurrent().getPreferences().getCustom().ravelinJsPublicKey) {
+            viewData.ravelin = {
+                publicKey: Site.getCurrent().getPreferences().getCustom().ravelinJsPublicKey,
+                postUrl: URLUtils.https("AWPCheckoutServices-SaveRavelin")
+            }
+        }
         res.setViewData({
             worldpayCheckoutId: worldpayCheckoutId,
             worldpayEnv: worldpayEnv,
             awpProfilingDomain: awpProfilingDomain,
             awpOrgId: awpOrgId,
             worldpayCheckoutSdkStylesJSON: checkoutSdkStylePrefsJSON,
-            worldpayCheckoutSdkStylesJSONSafe: checkoutSdkStylePrefsJSON
+            worldpayCheckoutSdkStylesJSONSafe: checkoutSdkStylePrefsJSONSafe
         });
 
         return next();
@@ -128,6 +156,10 @@ server.get(
     'HandleBrowserBack',
     server.middleware.include,
     function (req, res, next) {
+        session.privacy.awpCheckoutSdkSessionHref = '';
+        session.privacy.awpCheckoutSdkCardHolderName = '';
+        session.privacy.awpSavedCardHolderName = '';
+
         if (!empty(session.privacy.isInstantPurchaseBasket)) {
             delete session.privacy.isInstantPurchaseBasket;
         }

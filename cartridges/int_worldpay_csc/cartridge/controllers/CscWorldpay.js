@@ -1,15 +1,16 @@
 'use strict';
 
+/* global request */
 var server = require('server');
-var params = request.httpParameterMap;
 var Order = require('dw/order/Order');
+var cscSecurity = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper');
 
-server.get('VoidSale', function (req, res, next) {
+server.get('VoidSale', cscSecurity.validateRequest, function (req, res, next) {
+    var params = request.httpParameterMap;
     var orderID = params.order_no.stringValue;
-    var OrderMgr = require('dw/order/OrderMgr');
     var OrderHelpers = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper.js');
     var hourDifference = OrderHelpers.getHourDifference(orderID);
-    var order = OrderMgr.getOrder(orderID);
+    var order = res.getViewData().cscOrder;
     res.render('/order/voidSale', {
         order: order,
         requestType: '',
@@ -19,12 +20,12 @@ server.get('VoidSale', function (req, res, next) {
     next();
 });
 
-server.get('VoidSaleAction', function (req, res, next) {
+server.post('VoidSaleAction', cscSecurity.validateFinancialRequest, function (req, res, next) {
+    var params = request.httpParameterMap;
     var orderID = params.order_id.stringValue;
     var success = true;
-    var OrderMgr = require('dw/order/OrderMgr');
     var OrderHelpers = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper.js');
-    var order = OrderMgr.getOrder(orderID);
+    var order = res.getViewData().cscOrder;
     var result = OrderHelpers.voidSale(orderID);
     if (!result || result.error) {
         success = false;
@@ -38,10 +39,8 @@ server.get('VoidSaleAction', function (req, res, next) {
     next();
 });
 
-server.get('Refund', function (req, res, next) {
-    let orderID = params.order_no.stringValue;
-    let OrderMgr = require('dw/order/OrderMgr');
-    let order = OrderMgr.getOrder(orderID);
+server.get('Refund', cscSecurity.validateRequest, function (req, res, next) {
+    let order = res.getViewData().cscOrder;
     let utils = require('*/cartridge/scripts/common/utils');
     let totalprice = utils.calculateNonGiftCertificateAmount(order);
     let amount = totalprice.getValue();
@@ -214,14 +213,14 @@ function processPartialRefundAction(settleamount, amount, partialRefundAmount, c
         invalidRefundAmount: true
     };
 }
-server.get('RefundAction', function (req, res, next) {
+server.post('RefundAction', cscSecurity.validateFinancialRequest, function (req, res, next) {
+    var params = request.httpParameterMap;
     var orderID = params.order_id.stringValue;
     var settleamount = params.settleAmount.rawValue;
     var success = true;
     var invalidRefundAmount = false;
-    var OrderMgr = require('dw/order/OrderMgr');
     var OrderHelpers = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper');
-    var order = OrderMgr.getOrder(orderID);
+    var order = res.getViewData().cscOrder;
     var paymentMethod = order.paymentInstrument.getPaymentMethod();
     var worldpayConstants = require('*/cartridge/scripts/common/worldpayConstants');
     var isRefundAllowed = OrderHelpers.isRefundAllowed(paymentMethod);
@@ -229,7 +228,6 @@ server.get('RefundAction', function (req, res, next) {
     var shipment = order.shipments;
     var productLineItems = order.getAllProductLineItems();
     var duplicateLineItemCapture = false;
-    var request = params;
     if (order.custom.wpgPartialRefundAmount) {
         partialRefundAmount = order.custom.wpgPartialRefundAmount;
     } else {
@@ -256,7 +254,7 @@ server.get('RefundAction', function (req, res, next) {
     var result;
     if (shipment.length > 1) {
         var selectedLineItems = [];
-        getRefundAction(productLineItems, request, selectedLineItems);
+        getRefundAction(productLineItems, params, selectedLineItems);
         result = processRefundAction(partialRefundAmount, currency, orderID, order, amount, selectedLineItems);
     } else if (order.custom.WorldpayLastEvent === 'CAPTURED') {
         result = processPartialRefundAction(settleamount, amount, partialRefundAmount, currency, orderID);
@@ -290,10 +288,8 @@ server.get('RefundAction', function (req, res, next) {
     next();
 });
 
-server.get('CancelOrder', function (req, res, next) {
-    var orderID = params.order_no.stringValue;
-    var OrderMgr = require('dw/order/OrderMgr');
-    var order = OrderMgr.getOrder(orderID);
+server.get('CancelOrder', cscSecurity.validateRequest, function (req, res, next) {
+    var order = res.getViewData().cscOrder;
 
     var Locale = require('dw/util/Locale');
     const language = Locale.getLocale(request.getLocale()).language;
@@ -307,12 +303,12 @@ server.get('CancelOrder', function (req, res, next) {
     next();
 });
 
-server.get('CancelOrderAction', function (req, res, next) {
+server.post('CancelOrderAction', cscSecurity.validateFinancialRequest, function (req, res, next) {
+    var params = request.httpParameterMap;
     var orderID = params.order_id.stringValue;
     var success = true;
-    var OrderMgr = require('dw/order/OrderMgr');
     var OrderHelpers = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper');
-    var order = OrderMgr.getOrder(orderID);
+    var order = res.getViewData().cscOrder;
     var result = OrderHelpers.cancelOrder(orderID);
     if (!result || result.error) {
         success = false;
@@ -326,10 +322,8 @@ server.get('CancelOrderAction', function (req, res, next) {
     next();
 });
 
-server.get('PartialCaptureOrder', function (req, res, next) {
-    var orderID = params.order_no.stringValue;
-    var OrderMgr = require('dw/order/OrderMgr');
-    var order = OrderMgr.getOrder(orderID);
+server.get('PartialCaptureOrder', cscSecurity.validateRequest, function (req, res, next) {
+    var order = res.getViewData().cscOrder;
     var utils = require('*/cartridge/scripts/common/utils');
     var totalprice = utils.calculateNonGiftCertificateAmount(order);
     var amount = totalprice.getValue();
@@ -369,16 +363,15 @@ server.get('PartialCaptureOrder', function (req, res, next) {
     next();
 });
 
-server.get('PartialSettleOrderAction', function (req, res, next) {
+server.post('PartialSettleOrderAction', cscSecurity.validateFinancialRequest, function (req, res, next) {
+    var params = request.httpParameterMap;
     var orderID = params.order_id.stringValue;
     var settleamount = params.settleAmount.rawValue;
-    var request = params;
     var trackingID = params.trackingID.rawValue;
     var success = true;
     var invalidCaptureAmount = false;
-    var OrderMgr = require('dw/order/OrderMgr');
     var OrderHelpers = require('*/cartridge/scripts/helpers/worldpayCscOrderHelper');
-    var order = OrderMgr.getOrder(orderID);
+    var order = res.getViewData().cscOrder;
     var shipment = order.shipments;
     var productLineItems = order.getAllProductLineItems();
     var partialSettleAmount;
@@ -410,7 +403,7 @@ server.get('PartialSettleOrderAction', function (req, res, next) {
     partialSettleAmount = parseInt((partialSettleAmount * (Math.pow(10, 2))).toFixed(0), 10);
     if (shipment.length > 1) {
         var selectedLineItems = [];
-        getRefundAction(productLineItems, request, selectedLineItems);
+        getRefundAction(productLineItems, params, selectedLineItems);
         result = processPartialSettleOrder(order, selectedLineItems, amount, currency, orderID, partialSettleAmount, trackingID);
     } else if (settleamount <= amount && (settleamount + partialSettleAmount) <= amount) {
         result = OrderHelpers.partialCapture(orderID, settleamount, partialSettleAmount, currency, trackingID);

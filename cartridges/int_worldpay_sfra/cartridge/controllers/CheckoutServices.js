@@ -564,4 +564,11 @@ server.get(
         return next();
     });
 
+server.post('SaveRavelin', server.middleware.https, csrfProtection.validateAjaxRequest, function (req, res, next) {
+    session.privacy.ravelinRefId = (req.form && req.form.refId) ? String(req.form.refId) : null;
+
+    res.json({ ok: true });
+    return next();
+});
+
 module.exports = server.exports();

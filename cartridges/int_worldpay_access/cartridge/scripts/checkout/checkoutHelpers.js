@@ -24,25 +24,44 @@ function createOrder(currentBasket) {
 /**
  * Places an order and handles the transaction.
  * @param {dw.order.Order} order - The order object to be placed
+ * @param {boolean} [preserveOnError] - Keep a paid asynchronous order CREATED for reconciliation.
  * @returns {Object} result - An object containing the error status
  */
-function placeOrder(order) {
+function placeOrder(order, preserveOnError) {
     let result = {
         error: false
     };
 
+    if (!order) {
+        return { error: true };
+    }
+
+    if (order.status.value !== Order.ORDER_STATUS_CREATED) {
+        return {
+            error: [
+                Order.ORDER_STATUS_NEW,
+                Order.ORDER_STATUS_OPEN,
+                Order.ORDER_STATUS_COMPLETED
+            ].indexOf(order.status.value) === -1,
+            alreadyPlaced: true
+        };
+    }
+
     try {
-        Transaction.begin();
-        const placeOrderStatus = OrderMgr.placeOrder(order);
-        if (placeOrderStatus === Status.ERROR) {
-            throw new Error();
-        }
-        order.setConfirmationStatus(Order.CONFIRMATION_STATUS_CONFIRMED);
-        Transaction.commit();
-    } catch (e) {
         Transaction.wrap(function () {
-            OrderMgr.failOrder(order, true);
+            const placeOrderStatus = OrderMgr.placeOrder(order);
+            if (placeOrderStatus === Status.ERROR
+                || (placeOrderStatus && placeOrderStatus.isError && placeOrderStatus.isError())) {
+                throw new Error('Order placement failed');
+            }
+            order.setConfirmationStatus(Order.CONFIRMATION_STATUS_CONFIRMED);
         });
+    } catch (e) {
+        if (!preserveOnError && order.status.value === Order.ORDER_STATUS_CREATED) {
+            Transaction.wrap(function () {
+                OrderMgr.failOrder(order, true);
+            });
+        }
         result.error = true;
     }
     return result;

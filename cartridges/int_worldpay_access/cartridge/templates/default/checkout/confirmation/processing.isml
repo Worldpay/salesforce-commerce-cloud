@@ -3,7 +3,7 @@
       data-awp-processing
       data-order-no="${pdict.orderNo}"
       data-token="${pdict.token}"
-      data-check-url="${URLUtils.url('AWPResult-Check')}"
+      data-check-url="${pdict.checkUrl || URLUtils.url('AWPResult-Check')}"
       data-error-url="${URLUtils.url('Cart-Show','placeerror','Payment status error')}"
       data-notapproved-url="${URLUtils.url('Cart-Show','placeerror','Payment not approved')}"
       data-back-url="${URLUtils.url('Checkout-Begin','stage','placeOrder')}"

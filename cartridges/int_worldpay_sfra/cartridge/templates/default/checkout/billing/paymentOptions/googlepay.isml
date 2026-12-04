@@ -13,6 +13,7 @@
 <isset name="currentSite" value="${dw.system.Site.getCurrent()}" scope="page" />
 <input id="googlePayEnvironment" type="hidden" name="googlePayEnvironment" value="${currentSite.getCustomPreferenceValue('googlePayEnvironment')}" />
 <input id="currencyCode" type="hidden" name="currencyCode" value="${session.currency.currencyCode}" />
+<input id="countryCode" type="hidden" name="countryCode" value="${session.currency.currencyCode}" />
 <input id="googlePayMerchantID" type="hidden" name="googlePayMerchantID" value="${preferences.googlePayMerchantID}" />
 <input id="googleMerchantName" type="hidden" name="googleMerchantName" value="${currentSite.getCustomPreferenceValue('googleMerchantName')}" />
 <input id="gatewayMerchantId" type="hidden" name="gatewayMerchantId" value="${preferences.gatewayMerchantID}" />

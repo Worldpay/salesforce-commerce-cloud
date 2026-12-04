@@ -1299,6 +1299,8 @@ function createSavedCardAuthRequest(orderObj, req, paymentIntrument, preferences
                 shopperAccountRiskData.appendChild(shopperAccountCreationDate);
                 shopperAccountRiskData.appendChild(shopperAccountModificationDate);
             }
+
+
             var transactionRiskDataGiftCardAmount = new XML('<transactionRiskDataGiftCardAmount> </transactionRiskDataGiftCardAmount>');
             transactionRiskDataGiftCardAmount.appendChild(createRequestHelper.createAmt(orderObj));
             var transactionRiskData = new XML('<transactionRiskData></transactionRiskData>');
@@ -1337,6 +1339,23 @@ function createSavedCardAuthRequest(orderObj, req, paymentIntrument, preferences
 function addExemptionAttributes(order, preferences) {
     var exemptionData = new XML('<exemption type="' + preferences.exemptionType + '" placement="' + preferences.exemptionPlacement + '"/>');
     order.submit.order.appendChild(exemptionData);
+    return order;
+}
+
+/**
+ *
+ * @param {XML} order - current order XML
+ * @param {Object} preferences - Worldpay site preferences
+ * @returns {XML} order XML
+ */
+function addDeviceSession(order, ravelinRefId) {
+    var deviceSession = new XML('<deviceSession></deviceSession>');
+    var deviceId = new XML('<deviceId></deviceId>');
+
+    deviceId.appendChild(ravelinRefId);
+    deviceSession.appendChild(deviceId)
+    order.submit.order.appendChild(deviceSession);
+
     return order;
 }
 
@@ -1454,5 +1473,6 @@ module.exports = {
     createCancelRequest: createCancelRequest,
     createKlarnaCaptureRequest: createKlarnaCaptureRequest,
     createKlarnaRefundRequest: createKlarnaRefundRequest,
-    createSaveCardAuthenticateRequest: createSaveCardAuthenticateRequest
+    createSaveCardAuthenticateRequest: createSaveCardAuthenticateRequest,
+    addDeviceSession: addDeviceSession
 };

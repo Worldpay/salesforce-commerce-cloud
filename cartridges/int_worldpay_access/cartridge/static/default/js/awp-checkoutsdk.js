@@ -1,42 +1,40 @@
+'use strict';
+
 (function () {
-  'use strict';
 
-  var state = {
-    initialized: false,
-    checkout: null,
-    generating: false,
-    initializing: false
-  };
+    var state = {
+        initialized: false,
+        checkout: null,
+        generating: false,
+        initializing: false
+    };
 
-  var WEB_SAFE_FONTS = [
-    'Georgia, serif',
-    'Palatino Linotype,Book Antiqua, Palatino, serif',
-    'Times New Roman, Times, serif',
-    'Arial, Helvetica, sans-serif',
-    'Arial Black, Gadget, sans-serif',
-    'Comic Sans MS, Cursive, sans-serif',
-    'Impact, Charcoal, sans-serif',
-    'Lucida Sans Unicode, sans-serif',
-    'Lucida Sans Unicode, Lucida Grande, sans-serif',
-    'Tahoma, Geneva, sans-serif',
-    'Trebuchet MS, Helvetica, sans-serif',
-    'Verdana, Geneva, sans-serif'
-  ];
+    var WEB_SAFE_FONTS = [
+        'Georgia, serif',
+        'Palatino Linotype,Book Antiqua, Palatino, serif',
+        'Times New Roman, Times, serif',
+        'Arial, Helvetica, sans-serif',
+        'Arial Black, Gadget, sans-serif',
+        'Comic Sans MS, Cursive, sans-serif',
+        'Impact, Charcoal, sans-serif',
+        'Lucida Sans Unicode, sans-serif',
+        'Lucida Sans Unicode, Lucida Grande, sans-serif',
+        'Tahoma, Geneva, sans-serif',
+        'Trebuchet MS, Helvetica, sans-serif',
+        'Verdana, Geneva, sans-serif'
+    ];
 
-  function readStyleConfig() {
-    if (window.awpCheckoutSdkStyleConfig && typeof window.awpCheckoutSdkStyleConfig === 'object') {
-      return window.awpCheckoutSdkStyleConfig;
+    function readStyleConfig() {
+      var el = document.getElementById('awp-checkoutsdk-style-config');
+      if (!el) return null;
+      var raw = el.textContent || el.innerText || '';
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
     }
-    var el = document.getElementById('awp-checkoutsdk-style-config');
-    if (!el) return null;
-    var raw = el.textContent || el.innerText || '';
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw);
-    } catch (e) {
-      return null;
-    }
-  }
 
   function normalizeFontFamily(val) {
     return String(val || '')
@@ -44,15 +42,6 @@
       .replace(/\s+/g, ' ')
       .trim()
       .toLowerCase();
-  }
-
-  function isWebSafeFont(val) {
-    if (!val) return false;
-    var norm = normalizeFontFamily(val);
-    for (var i = 0; i < WEB_SAFE_FONTS.length; i++) {
-      if (normalizeFontFamily(WEB_SAFE_FONTS[i]) === norm) return true;
-    }
-    return false;
   }
 
   function getPrefValue(prefs, key) {
@@ -284,6 +273,14 @@
     if (h) h.value = '';
   }
 
+  function clearCheckoutSdkState() {
+    var cardholder = document.getElementById('wpCardholderName');
+    clearSessionState();
+    if (cardholder && !isCreditCard()) {
+      cardholder.value = '';
+    }
+  }
+
 
   function initIfNeeded() {
     if (state.initialized || state.initializing) return;
@@ -347,11 +344,11 @@
       initIfNeeded();
     } else {
       hideBlock();
-      clearSessionState();
+      clearCheckoutSdkState();
     }
 
     if (isCreditCard() && isUsingSavedCard()) {
-      clearSessionState();
+      clearCheckoutSdkState();
     }
   }
 

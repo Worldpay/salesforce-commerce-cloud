@@ -3,6 +3,7 @@
 
     <service-credential service-credential-id="AWPTEST">
         <url>https://try.access.worldpay.com</url>
+        <user-id/>
     </service-credential>
 
     <service-profile service-profile-id="awpprofile">
@@ -26,7 +27,36 @@
         <credential-id>AWPTEST</credential-id>
     </service>
 
+    <service service-id="worldpay_access.http.worldpay.events.signature">
+        <service-type>HTTP</service-type>
+        <enabled>true</enabled>
+        <log-prefix>awp</log-prefix>
+        <comm-log-enabled>true</comm-log-enabled>
+        <mock-mode-enabled>false</mock-mode-enabled>
+        <profile-id>awpprofile</profile-id>
+    </service>
+
+    <service service-id="worldpay_access.http.worldpay.apm.post">
+        <service-type>HTTP</service-type>
+        <enabled>true</enabled>
+        <log-prefix>awp</log-prefix>
+        <comm-log-enabled>true</comm-log-enabled>
+        <mock-mode-enabled>false</mock-mode-enabled>
+        <profile-id>awpprofile</profile-id>
+        <credential-id>AWPTEST</credential-id>
+    </service>
+
     <service service-id="worldpay_access.http.worldpay.paymentQueries.get">
+        <service-type>HTTP</service-type>
+        <enabled>true</enabled>
+        <log-prefix>awp</log-prefix>
+        <comm-log-enabled>true</comm-log-enabled>
+        <mock-mode-enabled>false</mock-mode-enabled>
+        <profile-id>awpprofile</profile-id>
+        <credential-id>AWPTEST</credential-id>
+    </service>
+
+    <service service-id="worldpay_access.http.worldpay.cardbin.post">
         <service-type>HTTP</service-type>
         <enabled>true</enabled>
         <log-prefix>awp</log-prefix>

@@ -14,8 +14,516 @@
         <enabled-flag>true</enabled-flag>
         <processor-id>Worldpay</processor-id>
         <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="WORLDPAY_APM">
+        <name xml:lang="x-default">Worldpay Components APM</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="ach">
+        <name xml:lang="x-default">ACH/eCheck</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="US"/>
+        </countries>
+        <currencies>
+            <currency>USD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">ach</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="alipay_cn">
+        <name xml:lang="x-default">Alipay China</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="CN"/>
+        </countries>
+        <currencies>
+            <currency>CNY</currency>
+            <currency>AUD</currency>
+            <currency>GBP</currency>
+            <currency>EUR</currency>
+            <currency>CAD</currency>
+            <currency>SGD</currency>
+            <currency>JPY</currency>
+            <currency>USD</currency>
+            <currency>HKD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">alipay_cn</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="alipay_hk">
+        <name xml:lang="x-default">Alipay Hong Kong</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <currencies>
+            <currency>EUR</currency>
+            <currency>HKD</currency>
+            <currency>GBP</currency>
+            <currency>SGD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">alipay_hk</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="alipay_uni">
+        <name xml:lang="x-default">Alipay+</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <currencies>
+            <currency>GBP</currency>
+            <currency>CNY</currency>
+            <currency>HKD</currency>
+            <currency>EUR</currency>
+            <currency>KRW</currency>
+            <currency>PHP</currency>
+            <currency>THB</currency>
+            <currency>MNT</currency>
+            <currency>MYR</currency>
+            <currency>IDR</currency>
+            <currency>SGD</currency>
+            <currency>JPY</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">alipay_uni</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="bancontact">
+        <name xml:lang="x-default">Bancontact</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="BE"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">bancontact</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="blik">
+        <name xml:lang="x-default">BLIK</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="PL"/>
+        </countries>
+        <currencies>
+            <currency>PLN</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">blik</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="euteller">
+        <name xml:lang="x-default">Euteller</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="FI"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">euteller</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="ideal">
+        <name xml:lang="x-default">iDEAL</name>
+        <enabled-flag>true</enabled-flag>
+        <countries>
+            <country country-code="NL"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <processor-id>Worldpay</processor-id>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">ideal</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="konbini">
+        <name xml:lang="x-default">Konbini</name>
+        <enabled-flag>true</enabled-flag>
+        <countries>
+            <country country-code="JP"/>
+        </countries>
+        <currencies>
+            <currency>JPY</currency>
+        </currencies>
+        <processor-id>Worldpay</processor-id>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">konbini</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="multibanco">
+        <name xml:lang="x-default">Multibanco</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="PT"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">multibanco</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="mybank">
+        <name xml:lang="x-default">MyBank</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="IT"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">mybank</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="open_banking">
+        <name xml:lang="x-default">Open Banking</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="AT"/>
+            <country country-code="BE"/>
+            <country country-code="BG"/>
+            <country country-code="HR"/>
+            <country country-code="CY"/>
+            <country country-code="CZ"/>
+            <country country-code="DK"/>
+            <country country-code="EE"/>
+            <country country-code="FI"/>
+            <country country-code="FR"/>
+            <country country-code="DE"/>
+            <country country-code="GR"/>
+            <country country-code="HU"/>
+            <country country-code="IE"/>
+            <country country-code="IT"/>
+            <country country-code="LV"/>
+            <country country-code="LT"/>
+            <country country-code="LU"/>
+            <country country-code="MT"/>
+            <country country-code="NL"/>
+            <country country-code="PL"/>
+            <country country-code="PT"/>
+            <country country-code="RO"/>
+            <country country-code="SK"/>
+            <country country-code="SI"/>
+            <country country-code="ES"/>
+            <country country-code="SE"/>
+            <country country-code="GB"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+            <currency>GBP</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">open_banking</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="przelewy">
+        <name xml:lang="x-default">Przelewy24</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="PL"/>
+        </countries>
+        <currencies>
+            <currency>PLN</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">przelewy</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="paypal">
+        <name xml:lang="x-default">PayPal</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <currencies>
+            <currency>AUD</currency>
+            <currency>BRL</currency>
+            <currency>CAD</currency>
+            <currency>CZK</currency>
+            <currency>DKK</currency>
+            <currency>EUR</currency>
+            <currency>HKD</currency>
+            <currency>HUF</currency>
+            <currency>INR</currency>
+            <currency>ILS</currency>
+            <currency>JPY</currency>
+            <currency>MYR</currency>
+            <currency>MXN</currency>
+            <currency>TWD</currency>
+            <currency>NZD</currency>
+            <currency>NOK</currency>
+            <currency>PHP</currency>
+            <currency>PLN</currency>
+            <currency>GBP</currency>
+            <currency>SGD</currency>
+            <currency>SEK</currency>
+            <currency>CHF</currency>
+            <currency>THB</currency>
+            <currency>USD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">paypal</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="paysafecard">
+        <name xml:lang="x-default">PaysafeCard</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="AT"/>
+            <country country-code="BE"/>
+            <country country-code="CY"/>
+            <country country-code="CZ"/>
+            <country country-code="DK"/>
+            <country country-code="FR"/>
+            <country country-code="DE"/>
+            <country country-code="GR"/>
+            <country country-code="IE"/>
+            <country country-code="IT"/>
+            <country country-code="LI"/>
+            <country country-code="LU"/>
+            <country country-code="NL"/>
+            <country country-code="NO"/>
+            <country country-code="PL"/>
+            <country country-code="PT"/>
+            <country country-code="RO"/>
+            <country country-code="SK"/>
+            <country country-code="SI"/>
+            <country country-code="ES"/>
+            <country country-code="SE"/>
+            <country country-code="CH"/>
+            <country country-code="GB"/>
+        </countries>
+        <currencies>
+            <currency>CHF</currency>
+            <currency>CZK</currency>
+            <currency>DKK</currency>
+            <currency>EUR</currency>
+            <currency>RON</currency>
+            <currency>GBP</currency>
+            <currency>NOK</currency>
+            <currency>PLN</currency>
+            <currency>SEK</currency>
+            <currency>USD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">paysafecard</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="safetypay">
+        <name xml:lang="x-default">SafetyPay</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="BR"/>
+            <country country-code="MX"/>
+            <country country-code="PE"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+            <currency>USD</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">safetypay</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="sepa">
+        <name xml:lang="x-default">SEPA Direct Debit</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <countries>
+            <country country-code="AT"/>
+            <country country-code="BE"/>
+            <country country-code="BG"/>
+            <country country-code="HR"/>
+            <country country-code="CY"/>
+            <country country-code="CZ"/>
+            <country country-code="DK"/>
+            <country country-code="EE"/>
+            <country country-code="FI"/>
+            <country country-code="FR"/>
+            <country country-code="DE"/>
+            <country country-code="GR"/>
+            <country country-code="HU"/>
+            <country country-code="IS"/>
+            <country country-code="IE"/>
+            <country country-code="IT"/>
+            <country country-code="LV"/>
+            <country country-code="LI"/>
+            <country country-code="LT"/>
+            <country country-code="LU"/>
+            <country country-code="MT"/>
+            <country country-code="NO"/>
+            <country country-code="PL"/>
+            <country country-code="PT"/>
+            <country country-code="RO"/>
+            <country country-code="SK"/>
+            <country country-code="SI"/>
+            <country country-code="ES"/>
+            <country country-code="SE"/>
+            <country country-code="NL"/>
+            <country country-code="AD"/>
+            <country country-code="GI"/>
+            <country country-code="MC"/>
+            <country country-code="SM"/>
+            <country country-code="CH"/>
+            <country country-code="VA"/>
+            <country country-code="GB"/>
+        </countries>
+        <currencies>
+            <currency>EUR</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">sepa</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="trustly">
+        <name xml:lang="x-default">Trustly</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <currencies>
+            <currency>CZK</currency>
+            <currency>DKK</currency>
+            <currency>EUR</currency>
+            <currency>PLN</currency>
+            <currency>GBP</currency>
+            <currency>NOK</currency>
+            <currency>RON</currency>
+            <currency>SEK</currency>
+        </currencies>
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">trustly</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+    <payment-method method-id="wechatpay">
+        <name xml:lang="x-default">WeChat Pay</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <currencies>
+            <currency>AUD</currency>
+            <currency>CAD</currency>
+            <currency>CNY</currency>
+            <currency>EUR</currency>
+            <currency>HKD</currency>
+            <currency>JPY</currency>
+            <currency>NZD</currency>
+            <currency>GBP</currency>
+            <currency>USD</currency>
+        </currencies>   
+        <custom-attributes>
+            <custom-attribute attribute-id="type">REDIRECT</custom-attribute>
+            <custom-attribute attribute-id="worldpayAPMCode">wechatpay</custom-attribute>
+        </custom-attributes>
+    </payment-method>
+
+    <payment-method method-id="CREDIT_CARD">
+        <name xml:lang="x-default">Credit Card</name>
+        <enabled-flag>true</enabled-flag>
+        <processor-id>Worldpay</processor-id>
+        <custom-attributes>
             <custom-attribute attribute-id="type">DIRECT</custom-attribute>
         </custom-attributes>
     </payment-method>
 
+    <payment-card card-type="visa">
+        <name xml:lang="x-default">Visa</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="mastercard">
+        <name xml:lang="x-default">Mastercard</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="maestro">
+        <name xml:lang="x-default">Maestro</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="amex">
+        <name xml:lang="x-default">American Express</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="cartesBancaires">
+        <name xml:lang="x-default">Cartes Bancaires</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="diners">
+        <name xml:lang="x-default">Diners</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="jcb">
+        <name xml:lang="x-default">JCB</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="discover">
+        <name xml:lang="x-default">Discover</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
+    <payment-card card-type="eftposAU">
+        <name xml:lang="x-default">Eftpos AU</name>
+        <enabled-flag>true</enabled-flag>
+        <card-number-settings>
+            <enable-checksum-verification>true</enable-checksum-verification>
+        </card-number-settings>
+    </payment-card>
 </payment-settings>

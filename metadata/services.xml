@@ -8,7 +8,7 @@
 
     <service-credential service-credential-id="SAPIENTNITROECOM">
         <url>https://secure-test.worldpay.com/jsp/merchant/xml/paymentService.jsp</url>
-        <user-id>XU5UIXKPP30S30WTY3FP</user-id>
+        <user-id/>
     </service-credential>
 
     <service-credential service-credential-id="AWPTEST">

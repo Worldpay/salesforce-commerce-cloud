@@ -111,6 +111,44 @@ function isValidMessageOrigin(expectedUrl, event) {
 }
 
 /**
+ * Get csrf pair
+ */
+function getCsrfPair() {
+    try {
+        var el = document.querySelector('input[type="hidden"][name*="csrf"]');
+        if (!el) return { name: '', value: '' };
+        return { name: el.name || '', value: el.value || '' };
+    } catch (e) {
+        return { name: '', value: '' };
+    }
+}
+
+/**
+ * Collect ravelinjs reference
+ */
+function collectRavelinRef() {
+    var refId = document.querySelector('input[name="ravelinCollectionReference"]');
+
+    if (!refId || !refId.value) return;
+
+    var csrf = getCsrfPair();
+    var body = `refId=${refId.value}`;
+
+    if (csrf.name && csrf.value) body += '&' + encodeURIComponent(csrf.name) + '=' + encodeURIComponent(csrf.value);
+
+    try {
+        fetch(window.postRavelinRefIdUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+            },
+            body: body
+        }).catch(function(){});
+    } catch (e) {}
+}
+
+/**
  * Starts device data collection and persists the returned session id.
  * @param {string} bin - Optional card BIN
  * @returns {Promise} promise resolved after DDC persistence finishes or times out
@@ -811,6 +849,7 @@ base.initBillingEvents = function () {
         var paymentType = $('.payment-information').data('payment-method-id').trim();// eslint-disable-line
         console.warn('[Worldpay DDC] Checkout init. hasIframe:', !!$('#card-iframe').length, 'paymentType:', paymentType); // eslint-disable-line no-console
         collectDeviceData();
+        collectRavelinRef();
         if ($('.payment-group .payment-method').length === 0) {
             $('#' + paymentType).hide();
             $('#' + paymentType + 'Head').show();

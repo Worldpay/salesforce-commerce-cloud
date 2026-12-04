@@ -18,6 +18,32 @@ function authHeader(cred) {
 }
 
 /**
+ * Builds a correct Tokens API request URL from either a relative path or an absolute href.
+ * @param {string} base - Service base URL.
+ * @param {string} path - Relative path or absolute href.
+ * @returns {string} Absolute URL.
+ */
+function buildTokensUrl(base, path) {
+    const normalizedBase = String(base || '').replace(/\/+$/, '');
+    const requestedPath = String(path || '');
+
+    if (/^https?:\/\//i.test(requestedPath)) {
+        return requestedPath;
+    }
+
+    let normalizedPath = requestedPath;
+    if (normalizedPath && normalizedPath.charAt(0) !== '/') {
+        normalizedPath = '/' + normalizedPath;
+    }
+
+    if (/\/tokens$/i.test(normalizedBase) && normalizedPath.indexOf('/tokens') === 0) {
+        normalizedPath = normalizedPath.substring('/tokens'.length);
+    }
+
+    return normalizedBase + normalizedPath;
+}
+
+/**
  * Creates a service for retrieving tokens from Worldpay.
  *
  * @returns {Object} The service instance for token retrieval.
@@ -27,11 +53,10 @@ function createTokensGetSvc() {
         createRequest: function (svc, args) {
             const cred = svc.getConfiguration().getCredential();
             const base = cred.getURL().replace(/\/+$/, '');
-            let path = args.path;
-            if (path.charAt(0) !== '/') path = '/' + path;
+            const path = args.path;
 
             svc.setRequestMethod('GET');
-            svc.setURL(base + path);
+            svc.setURL(buildTokensUrl(base, path));
             svc.addHeader('Authorization', authHeader(cred));
             svc.addHeader('Accept', 'application/vnd.worldpay.tokens-v3.hal+json');
             svc.addHeader('WP-Api-Version', '2024-06-01');
@@ -43,7 +68,7 @@ function createTokensGetSvc() {
             try { 
                 body = client.text ? JSON.parse(client.text) : null; 
             } catch (e) { 
-                Logger.getLogger('awp').error('createTokensGetSvc: error={0}', e);
+                Logger.getLogger('awp').error('createTokensGetSvc: parse error={0}', e instanceof Error ? e.message : e);
             }
             return { code: client.statusCode, body: body };
         }
@@ -73,7 +98,7 @@ function deleteTokenDeleteSvc() {
             try { 
                 body = client.text ? JSON.parse(client.text) : null; 
             } catch (e) { 
-                Logger.getLogger('awp').error('deleteTokenGetSvc: error={0}', e);
+                Logger.getLogger('awp').error('deleteTokenGetSvc: parse error={0}', e instanceof Error ? e.message : e);
             }
             return { code: client.statusCode, body: body };
         }

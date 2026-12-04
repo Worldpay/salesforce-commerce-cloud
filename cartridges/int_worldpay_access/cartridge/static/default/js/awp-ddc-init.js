@@ -76,7 +76,32 @@
         } catch (e) {}
     }
 
+    function postRavelinRefId() {
+        console.log('postRavelinRefId')
+        var refId = document.querySelector('input[name="ravelinCollectionReference"]');
+
+        if (!refId || !refId.value) return;
+
+        var csrf = getCsrfPair();
+        var body = `refId=${refId.value}`;
+
+        if (csrf.name && csrf.value) body += '&' + encodeURIComponent(csrf.name) + '=' + encodeURIComponent(csrf.value);
+
+        try {
+            fetch(window.postRavelinRefIdUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                },
+                body: body
+            }).catch(function(){});
+        } catch (e) {}
+    }
+
     function initDeviceData() {
+        postRavelinRefId();
+
         if (!window.awpProfilingDomain || !window.awpOrgId) return;
 
         if (typeof qxdc === 'undefined' || typeof qxdc.prfl !== 'function') return;
