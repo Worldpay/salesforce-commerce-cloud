@@ -140,8 +140,9 @@ function copyPaymentCardToInstrument(paymentInstr, ccNumber, ccType, ccExpiryMon
 * @param {string} transactionIdentifier -  transactionIdentifier.
 * @return {dw.order.PaymentInstrument} payment Instruments
 */
-function copyPaymentCardToInstrumentfortransID(paymentInstr, ccNumber, ccType, ccExpiryMonth, ccExpiryYear, ccHolder, transactionIdentifier) {
+function copyPaymentCardToInstrumentfortransID(paymentInstr, ccNumber, ccType, ccExpiryMonth, ccExpiryYear, ccHolder, transactionIdentifier, supplementaryId) {
     var PaymentInstrument = require('dw/order/PaymentInstrument');
+    var Logger = require('dw/system/Logger');
     var transactionIdentifier=transactionIdentifier;
     var creditCardNumber = ccNumber;
     var creditCardExpirationMonth = ccExpiryMonth;
@@ -186,6 +187,11 @@ function copyPaymentCardToInstrumentfortransID(paymentInstr, ccNumber, ccType, c
             }
         }
         paymentInstr.custom.transactionIdentifier= transactionIdentifier;
+
+        if (supplementaryId) {
+            Logger.getLogger('worldpay').info('Mastercard TLID mandate set to customer pi');
+            paymentInstr.custom.supplementaryId = supplementaryId;
+        }
     });
     return paymentInstr;
 }

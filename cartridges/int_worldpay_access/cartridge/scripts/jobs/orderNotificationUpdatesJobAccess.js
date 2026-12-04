@@ -8,42 +8,37 @@ function orderNotificationUpdateJobAccess() {
     const Logger = require('dw/system/Logger').getLogger('awp');
     const Site = require('dw/system/Site');
 
-    const {
-        removeNotifyCustomObject
-    } = require('*/cartridge/scripts/helpers/notifications/coHelper');
-    const {
-        updateOrderWithNotification,
-        getValidNotificationCustomObjects
-    } = require('*/cartridge/scripts/helpers/notifications/jobHelper');
-    const {
-        JobResult
-    } = require('*/cartridge/scripts/helpers/notifications/mailerHelper');
+    const jobHelper = require('*/cartridge/scripts/helpers/notifications/jobHelper');
+    const processNotificationEvent = jobHelper.processNotificationEvent;
+    const getValidNotificationCustomObjects = jobHelper.getValidNotificationCustomObjects;
+    const JobResult = require('*/cartridge/scripts/helpers/notifications/mailerHelper').JobResult;
 
+    JobResult.reset();
     const validCustomObjects = getValidNotificationCustomObjects();
-    if (!validCustomObjects.length) {
-        return;
-    }
 
+    var blockedOrders = {};
     validCustomObjects.forEach(({ customObject, payload, order }) => {
+        if (blockedOrders[order.orderNo]) return;
+
         let transactionReference =
             payload && payload.eventDetails
                 ? payload.eventDetails.transactionReference
                 : null;
 
-        const isOrderUpdated = updateOrderWithNotification(order, payload);
-        removeNotifyCustomObject(
+        const isEventProcessed = processNotificationEvent(
             customObject,
-            transactionReference,
-            isOrderUpdated
+            payload,
+            order
         );
-        if (!isOrderUpdated) {
+        if (!isEventProcessed) {
+            blockedOrders[order.orderNo] = true;
             JobResult.addError(
-                `Failed to update order for transactionReference: ${transactionReference}`,
-                transactionReference,
-                payload
+                `Failed to process event ID: ${customObject.custom.ID}`,
+                order.orderNo,
+                null
             );
             Logger.error(
-                `Failed to update order for transactionReference: ${transactionReference}. Removing custom object with ID: ${customObject.custom.ID}`
+                `Failed to process eventId=${customObject.custom.ID}, transactionReference=${transactionReference}; event retained for retry.`
             );
         }
     });
@@ -58,9 +53,7 @@ function orderNotificationUpdateJobAccess() {
 
 
     if (enableJobMailerService && fromAddress && toAddress) {
-        const {
-            jobMailService
-        } = require('*/cartridge/scripts/helpers/notifications/mailerHelper');
+        const jobMailService = require('*/cartridge/scripts/helpers/notifications/mailerHelper').jobMailService;
 
         let jobResult = JobResult.getInstance();
         jobMailService({

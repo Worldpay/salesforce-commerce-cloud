@@ -6,6 +6,8 @@ const server = require('server');
 const URLUtils = require('dw/web/URLUtils');
 const OrderMgr = require('dw/order/OrderMgr');
 const Logger = require('dw/system/Logger');
+const Site = require('dw/system/Site');
+const Resource = require('dw/web/Resource');
 const Transaction = require('dw/system/Transaction');
 const csrfProtection = require('*/cartridge/scripts/middleware/csrf');
 
@@ -33,6 +35,76 @@ function readBillingDataFromSession() {
 }
 
 /**
+ * Reads and clears transient Checkout SDK data from session privacy storage.
+ * @returns {{sessionHref: string, cardHolderName: string}} Transient data.
+ */
+function consumeCheckoutSdkTransientData() {
+    const data = {
+        sessionHref: session.privacy.awpCheckoutSdkSessionHref ? String(session.privacy.awpCheckoutSdkSessionHref) : '',
+        cardHolderName: session.privacy.awpCheckoutSdkCardHolderName ? String(session.privacy.awpCheckoutSdkCardHolderName) : ''
+    };
+
+    session.privacy.awpCheckoutSdkSessionHref = '';
+    session.privacy.awpCheckoutSdkCardHolderName = '';
+
+    return data;
+}
+
+/**
+ * Reads and clears transient APM data from session privacy storage.
+ * @returns {{method: string}} Transient data.
+ */
+function consumeApmTransientData() {
+    const data = {
+        method: session.privacy.awpApmMethod ? String(session.privacy.awpApmMethod).trim() : ''
+    };
+
+    session.privacy.awpApmMethod = '';
+
+    return data;
+}
+
+/**
+ * Normalizes a cardholder name for safe transient reuse.
+ * @param {string} value - Raw cardholder name.
+ * @returns {string} Normalized cardholder name.
+ */
+function normalizeCardHolderName(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Stores only minimal token metadata needed after redirect flow completes.
+ * @param {Object|null} token - Token object from payment response.
+ * @param {string} [fallbackCardHolderName] - Cardholder name fallback when gateway token data omits it.
+ */
+function persistTokenSummaryForSession(token, fallbackCardHolderName) {
+    if (!token) return;
+
+    const rawCardNumber = token.cardNumber ? String(token.cardNumber) : '';
+    const resolvedCardHolderName = normalizeCardHolderName(
+        token.cardHolderName || fallbackCardHolderName || session.privacy.awpSavedCardHolderName || ''
+    );
+    const resolvedCardBrand = token.cardBrand || token.brand || '';
+
+    const tokenSummary = {
+        tokenId: token.tokenId ? String(token.tokenId) : '',
+        href: token.href ? String(token.href) : '',
+        cardNumber: rawCardNumber,
+        cardHolderName: resolvedCardHolderName,
+        cardBrand: resolvedCardBrand ? String(resolvedCardBrand) : '',
+        cardExpiryDate: token.cardExpiry || token.cardExpiryDate || null,
+        updatedPaymentInstrument: token.updatedPaymentInstrument || null
+    };
+
+    if (!tokenSummary.href && token._links && token._links['tokens:token'] && token._links['tokens:token'].href) {
+        tokenSummary.href = String(token._links['tokens:token'].href);
+    }
+
+    session.privacy.awpTokenFromPayment = JSON.stringify(tokenSummary);
+}
+
+/**
  * Checks if an order uses the Checkout SDK payment method
  * @param {dw.order.Order} order - The order to check
  * @returns {boolean} True if the order has Checkout SDK payment instrument, false otherwise
@@ -47,11 +119,44 @@ function isCheckoutSdkOrder(order) {
 }
 
 /**
+ * Checks if an order uses the direct card payment method.
+ * @param {dw.order.Order} order - The order to inspect.
+ * @returns {boolean} True if the order has a direct card payment instrument.
+ */
+function isDirectCheckoutOrder(order) {
+    try {
+        const it = order.getPaymentInstruments(awpConstants.CREDIT_CARD_WORLDPAY).iterator();
+        return it.hasNext();
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
+ * Checks if an order uses the Worldpay APM payment method.
+ * @param {dw.order.Order} order - The order to inspect.
+ * @returns {boolean} True if the order has a Worldpay APM payment instrument.
+ */
+function isApmOrder(order) {
+    try {
+        const it = order.getPaymentInstruments(awpConstants.WORLDPAY_APM).iterator();
+        return it.hasNext();
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
  * Retrieves the Checkout SDK session href from the order's payment instrument
  * @param {dw.order.Order} order - The order to get the session href from
+ * @param {{sessionHref: string, cardHolderName: string}} [transientData] - Transient Checkout SDK session data.
  * @returns {string} The session href or empty string if not found
  */
-function getCheckoutSdkSessionHref(order) {
+function getCheckoutSdkSessionHref(order, transientData) {
+    if (transientData && transientData.sessionHref) {
+        return String(transientData.sessionHref);
+    }
+
     try {
         const it = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
         if (!it.hasNext()) return '';
@@ -64,6 +169,58 @@ function getCheckoutSdkSessionHref(order) {
     } catch (e) {
         return '';
     }
+}
+
+/**
+ * Retrieves the APM session href from the order payment instrument.
+ * @param {dw.order.Order} order - The order to inspect.
+ * @returns {string} The APM session href or an empty string.
+ */
+function getApmSessionHref(order) {
+    try {
+        const it = order.getPaymentInstruments(awpConstants.WORLDPAY_APM).iterator();
+        if (!it.hasNext()) return '';
+
+        const pi = it.next();
+        if (!pi || !pi.custom) return '';
+
+        return pi.custom.awpSessionHref ? String(pi.custom.awpSessionHref) : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+/**
+ * Returns the list of active APM method codes enabled in Business Manager.
+ * @returns {string[]} Active APM method codes.
+ */
+function getAllowedApmMethods() {
+    const apmConfig = require('*/cartridge/scripts/worldpay/apm/apmConfig');
+    const partitions = apmConfig.getActivePaymentMethodPartitions();
+
+    return partitions.apmMethods.map(function (paymentMethod) {
+        return paymentMethod && paymentMethod.custom && paymentMethod.custom.worldpayAPMCode
+            ? String(paymentMethod.custom.worldpayAPMCode).trim()
+            : '';
+    }).filter(function (code, index, list) {
+        return code && list.indexOf(code) === index;
+    });
+}
+
+/**
+ * Validates that a Worldpay session href belongs to the configured environment.
+ * @param {string} sessionHref - Session href from the browser.
+ * @returns {boolean} True when the href is valid for the configured environment.
+ */
+function isValidApmSessionHref(sessionHref) {
+    const value = String(sessionHref || '').trim();
+    const match = value.match(/^https:\/\/([^/?#]+)(\/[^?#]*)/i);
+    if (!match) return false;
+
+    const apmConfig = require('*/cartridge/scripts/worldpay/apm/apmConfig');
+    const expectedHost = apmConfig.getEnvironmentHost();
+
+    return !!expectedHost && match[1].toLowerCase() === expectedHost && match[2].indexOf('/sessions/') === 0;
 }
 
 
@@ -79,11 +236,14 @@ function getCheckoutSdkSaveCardInfo(order) {
         const profile = customer && customer.getProfile ? customer.getProfile() : null;
         if (!profile || !profile.customerNo) return res;
 
-        const piIt = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
+        let piIt = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
+        if (!piIt.hasNext()) {
+            piIt = order.getPaymentInstruments(awpConstants.CREDIT_CARD_WORLDPAY).iterator();
+        }
         if (!piIt.hasNext()) return res;
 
         const pi = piIt.next();
-        if (pi && pi.custom && pi.custom.awpSaveCard || order.custom.isRecurring) {
+        if ((pi && pi.custom && pi.custom.awpSaveCard) || order.custom.isRecurring) {
             res.saveCard = true;
             res.customerNo = String(profile.customerNo || '');
             res.customerEmail = order.customerEmail || (profile.email || '');
@@ -125,12 +285,51 @@ function extractTokenFromPaymentsResponse(payRes) {
         : null;
     if (!body) return null;
 
-    if (body.token) return body.token;
-    if (body.paymentInstrument && body.paymentInstrument.token) return body.paymentInstrument.token;
-    if (body.paymentInstrument && body.paymentInstrument.card && body.paymentInstrument.card.token) return body.paymentInstrument.card.token;
+    const responsePaymentInstrument = body.paymentInstrument || {};
+    const updatedPaymentInstrument = body.updatedPaymentInstrument || {}
+
+    /**
+     * Adds payment instrument metadata to a token without mutating the input.
+     * @param {Object|null} token - Token object from the payment response.
+     * @returns {Object|null} Enriched token object.
+     */
+    function withPaymentInstrumentMeta(token) {
+        if (!token) return null;
+
+        const enrichedToken = Object.assign({}, token);
+
+        if (!enrichedToken.cardBrand && responsePaymentInstrument.cardBrand) {
+            enrichedToken.cardBrand = responsePaymentInstrument.cardBrand;
+        }
+
+        if (!enrichedToken.cardExpiry && !enrichedToken.cardExpiryDate && responsePaymentInstrument.expiryDate) {
+            enrichedToken.cardExpiry = responsePaymentInstrument.expiryDate;
+        }
+
+        // Account updated
+        if (updatedPaymentInstrument && updatedPaymentInstrument.brand) {
+            enrichedToken.cardBrand = updatedPaymentInstrument.cardBrand;
+        }
+
+        if (updatedPaymentInstrument && updatedPaymentInstrument.expiryDate) {
+            enrichedToken.cardExpiry = updatedPaymentInstrument.expiryDate;
+        }
+
+        if (updatedPaymentInstrument && updatedPaymentInstrument.cardNumber) {
+            enrichedToken.cardNumber = updatedPaymentInstrument.cardNumber;
+        }
+
+        return enrichedToken;
+    }
+
+    if (body.token) return withPaymentInstrumentMeta(body.token);
+    if (body.paymentInstrument && body.paymentInstrument.token) return withPaymentInstrumentMeta(body.paymentInstrument.token);
+    if (body.paymentInstrument && body.paymentInstrument.card && body.paymentInstrument.card.token) {
+        return withPaymentInstrumentMeta(body.paymentInstrument.card.token);
+    }
 
     if (body.tokenId && (body.href || body.cardNumber || body.cardExpiry || body.cardExpiryDate)) {
-        return body;
+        return withPaymentInstrumentMeta(body);
     }
 
     return null;
@@ -304,9 +503,17 @@ function persistPaymentIdOnOrder(order, payRes) {
 /**
  * Retrieves the card holder name from the Checkout SDK payment instrument
  * @param {dw.order.Order} order - The order to get the card holder name from
+ * @param {{sessionHref: string, cardHolderName: string}} [transientData] - Transient Checkout SDK session data.
  * @returns {string} The card holder name or empty string if not found
  */
-function getCheckoutSdkCardHolderName(order) {
+function getCheckoutSdkCardHolderName(order, transientData) {
+    const transientName = transientData && transientData.cardHolderName
+        ? String(transientData.cardHolderName).replace(/\s+/g, ' ').trim()
+        : '';
+    if (transientName) {
+        return transientName;
+    }
+
     try {
         const it = order.getPaymentInstruments(awpConstants.WORLDPAY_CHECKOUTSDK).iterator();
         if (!it.hasNext()) return '';
@@ -322,14 +529,35 @@ function getCheckoutSdkCardHolderName(order) {
     }
 }
 
+server.post('LookupCardBrands', server.middleware.https, csrfProtection.validateAjaxRequest, function (req, res, next) {
+    const directCheckoutHelper = require('*/cartridge/scripts/helpers/directCheckoutHelper');
+    const cardNumber = directCheckoutHelper.digitsOnly(
+        directCheckoutHelper.getRequestValue(req, 'cardNumber')
+    );
+
+    if (cardNumber.length < 12 || cardNumber.length > 19) {
+        res.json({ error: false, brands: [] });
+        return next();
+    }
+
+    const result = serviceFacade.lookupCardBrands(cardNumber);
+    res.json({
+        error: !!(result && result.error),
+        brands: directCheckoutHelper.filterPaymentCardBrands(result && result.brands ? result.brands : [], req)
+    });
+    return next();
+});
+
 server.post('Redirect', server.middleware.https, function (req, res, next) {
-    const orderNo = req.querystring.orderNo;
+    const directCheckoutHelper = require('*/cartridge/scripts/helpers/directCheckoutHelper');
+    const orderNo = req.querystring.orderNo ? String(req.querystring.orderNo) : '';
+    const orderToken = req.querystring.orderToken ? String(req.querystring.orderToken) : '';
     if (!orderNo) {
         res.redirect(URLUtils.url('Cart-Show', 'placeerror', 'Missing orderNo'));
         return next();
     }
 
-    const order = OrderMgr.getOrder(orderNo);
+    const order = orderToken ? OrderMgr.getOrder(orderNo, orderToken) : OrderMgr.getOrder(orderNo);
     if (!order) {
         Logger.getLogger('awp').error('AWPRedirect: Order not found for orderNo={0}', orderNo);
         res.redirect(URLUtils.url('Cart-Show', 'placeerror', 'Order not found'));
@@ -345,38 +573,143 @@ server.post('Redirect', server.middleware.https, function (req, res, next) {
     }
 
     const billingData = readBillingDataFromSession();
+    const transientSdkData = consumeCheckoutSdkTransientData();
+    const transientApmData = consumeApmTransientData();
 
     const isSdk = isCheckoutSdkOrder(order);
+    const isDirect = isDirectCheckoutOrder(order);
+    const isApm = isApmOrder(order);
 
     let profile = null;
     let tokenHref = null;
 
-    if (isSdk) {
-        const sessionHref = getCheckoutSdkSessionHref(order);
+    if (isApm) {
+        const apmSessionHref = getApmSessionHref(order);
+        const method = transientApmData.method;
+        const allowedMethods = getAllowedApmMethods();
+        const pendingUrl = URLUtils.url(
+            'AWPResult-ApmResult',
+            'result', 'pending',
+            'orderNo', order.orderNo,
+            'token', order.orderToken
+        ).toString();
 
-        const Site = require('dw/system/Site');
+        if (!Site.getCurrent().getCustomPreferenceValue('WorldpayAPMEnabled')) {
+            Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+            res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('checkout.apm.disabled', 'worldpay', null)));
+            return next();
+        }
+
+        if (require('*/cartridge/scripts/helpers/qrApmHelper').isQrMethod(method)) {
+            Logger.getLogger('awp').warn('AWPRedirect: QR method rejected from legacy redirect flow for order {0}', order.orderNo);
+            Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+            res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('checkout.apm.submit.error', 'worldpay', null)));
+            return next();
+        }
+
+        const existingApmRedirectUrl = session.privacy.awpApmRedirectUrl
+            ? String(session.privacy.awpApmRedirectUrl)
+            : '';
+        const existingApmRedirectOrderNo = session.privacy.awpApmRedirectOrderNo
+            ? String(session.privacy.awpApmRedirectOrderNo)
+            : '';
+        if (order.custom && order.custom.awpPaymentId
+            && existingApmRedirectUrl
+            && existingApmRedirectOrderNo === String(order.orderNo)) {
+            res.redirect(existingApmRedirectUrl);
+            return next();
+        }
+
+        if (!apmSessionHref || !method || allowedMethods.indexOf(method) === -1 || !isValidApmSessionHref(apmSessionHref)) {
+            Logger.getLogger('awp').error('AWPRedirect: Invalid APM session or method for order {0}', orderNo);
+            Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+            res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('checkout.apm.submit.error', 'worldpay', null)));
+            return next();
+        }
+
+        const apmPayRes = serviceFacade.authorizeApmPayment(order, {
+            sessionHref: apmSessionHref,
+            method: method,
+            resultUrls: {
+                success: URLUtils.https('AWPResult-ApmResult', 'result', 'success', 'orderNo', order.orderNo, 'token', order.orderToken).toString(),
+                pending: URLUtils.https('AWPResult-ApmResult', 'result', 'pending', 'orderNo', order.orderNo, 'token', order.orderToken).toString(),
+                cancel: URLUtils.https('AWPResult-ApmResult', 'result', 'cancel', 'orderNo', order.orderNo, 'token', order.orderToken).toString(),
+                failure: URLUtils.https('AWPResult-ApmResult', 'result', 'failure', 'orderNo', order.orderNo, 'token', order.orderToken).toString()
+            }
+        });
+
+        persistPaymentIdOnOrder(order, apmPayRes);
+
+        const responseRedirectUrl = apmPayRes.object && typeof apmPayRes.object.redirect === 'string'
+            ? String(apmPayRes.object.redirect)
+            : '';
+        const apmRedirectUrl = apmPayRes.redirectUrl || responseRedirectUrl;
+
+        if (apmPayRes.error) {
+            Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+            res.redirect(URLUtils.url(
+                'Checkout-Begin',
+                'stage',
+                'payment',
+                'placeerror',
+                apmPayRes.errorMessage || Resource.msg('awp.error', 'worldpay', null)
+            ));
+            return next();
+        }
+
+        if (apmRedirectUrl && /^https:\/\//i.test(apmRedirectUrl)) {
+            session.privacy.awpApmRedirectUrl = String(apmRedirectUrl);
+            session.privacy.awpApmRedirectOrderNo = String(order.orderNo);
+            res.redirect(apmRedirectUrl);
+            return next();
+        }
+
+        if (apmPayRes.action === 'complete') {
+            const finalApmRes = finalizeCheckoutSdkOrder(order, req);
+            res.redirect(finalApmRes.redirectUrl);
+            return next();
+        }
+
+        if (apmPayRes.action === 'fail') {
+            Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+            res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', Resource.msg('awp.failed', 'worldpay', null)));
+            return next();
+        }
+
+        res.redirect(pendingUrl);
+        return next();
+    }
+
+    if (isSdk || isDirect) {
+        const sessionHref = getCheckoutSdkSessionHref(order, transientSdkData);
+
         const fraudSightEnabled = Site.getCurrent().getCustomPreferenceValue('EnableFraudSight');
         const fraudSightSilentMode = Site.getCurrent().getCustomPreferenceValue('FraudSightSilentMode');
 
         const billAddr = order.billingAddress;
+        const shipAddr = order.defaultShipment && order.defaultShipment.shippingAddress;
         const customerProfile = order.getCustomer && order.getCustomer() && order.getCustomer().getProfile ? order.getCustomer().getProfile() : null;
 
         const opts = {
-            sessionHref: sessionHref,
             fraudSight: {
                 enabled: fraudSightEnabled,
                 silentMode: fraudSightSilentMode,
-                tmxSessionId: session.privacy.awpTmxSessionId ? String(session.privacy.awpTmxSessionId) : ''
+                tmxSessionId: session.privacy.awpTmxSessionId ? String(session.privacy.awpTmxSessionId) : '',
+                ravelinRefId: session.privacy.ravelinRefId ? String(session.privacy.ravelinRefId) : ''
             },
             customer: {
                 firstName: billAddr ? (billAddr.firstName || '') : '',
                 lastName: billAddr ? (billAddr.lastName || '') : '',
                 email: order.customerEmail || (customerProfile ? (customerProfile.email || '') : ''),
-                phone: billAddr ? (billAddr.phone || '') : '',
+                phone: shipAddr ? (shipAddr.phone || '') : '',
                 customerId: customerProfile ? String(customerProfile.customerNo || '') : '',
                 ipAddress: session.privacy.awpClientIp ? String(session.privacy.awpClientIp) : ''
             }
         };
+
+        if (isSdk) {
+            opts.sessionHref = sessionHref;
+        }
 
         let usingSavedCard = false;
         let chosenUUID = session.privacy.awpSavedPIUUID || '';
@@ -408,11 +741,24 @@ server.post('Redirect', server.middleware.https, function (req, res, next) {
             session.privacy.awpUsedSavedCard = true;
         }
 
-        if (!sessionHref && !usingSavedCard) {
+        if (isSdk && !sessionHref && !usingSavedCard) {
             Logger.getLogger('awp').error('AWPRedirect: Missing sessionHref for CheckoutSDK order {0}', orderNo);
             Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
             res.redirect(URLUtils.url('Cart-Show', 'placeerror', 'Missing session'));
             return next();
+        }
+
+        if (isDirect && !usingSavedCard) {
+            const directValidation = directCheckoutHelper.readCardData(req);
+            if (!directValidation.isValid || !directValidation.card) {
+                Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
+                res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', 'Invalid card details'));
+                return next();
+            }
+
+            opts.plainCard = directValidation.card;
+            opts.cardHolderName = directValidation.card.cardHolderName;
+            opts.preferredCardBrand = directValidation.card.preferredCardBrand || '';
         }
 
         const threeDsEnabled = Site.getCurrent().getCustomPreferenceValue('EnableThreeDs');
@@ -424,10 +770,14 @@ server.post('Redirect', server.middleware.https, function (req, res, next) {
             };
         }
 
-        const chn = getCheckoutSdkCardHolderName(order);
-        if (chn) {
+        const chn = getCheckoutSdkCardHolderName(order, transientSdkData);
+        if (isSdk && chn) {
             opts.cardHolderName = chn;
         }
+
+        session.privacy.awpSavedCardHolderName = opts.cardHolderName
+            ? normalizeCardHolderName(opts.cardHolderName)
+            : '';
 
         if (!usingSavedCard) {
             try {
@@ -447,11 +797,13 @@ server.post('Redirect', server.middleware.https, function (req, res, next) {
             }
         }
 
-        const payRes = serviceFacade.authorizeCheckoutSdkPayment(order, billingData, opts);
+        const payRes = isDirect
+            ? serviceFacade.authorizeDirectPayment(order, billingData, opts)
+            : serviceFacade.authorizeCheckoutSdkPayment(order, billingData, opts);
         try {
             const tokenFromPayment = extractTokenFromPaymentsResponse(payRes);
             if (tokenFromPayment) {
-                session.privacy.awpTokenFromPayment = JSON.stringify(tokenFromPayment);
+                persistTokenSummaryForSession(tokenFromPayment, opts.cardHolderName);
             }
         } catch (e) {
             Logger.getLogger('awp').warn('CheckoutSDK: could not persist token from payment for order {0}: {1}', orderNo, e);
@@ -568,8 +920,15 @@ server.post('SaveDeviceData', server.middleware.https, csrfProtection.validateAj
             session.privacy.awp3dsDeviceData = JSON.stringify(dd);
         }
     } catch (e) {
-        Logger.getLogger('awp').debug('SaveDeviceData: 3DS device data parse error: {0}', e);
+        Logger.getLogger('awp').error('SaveDeviceData: 3DS device data parse error: {0}', e);
     }
+
+    res.json({ ok: true });
+    return next();
+});
+
+server.post('SaveRavelin', server.middleware.https, csrfProtection.validateAjaxRequest, function (req, res, next) {
+    session.privacy.ravelinRefId = (req.form && req.form.refId) ? String(req.form.refId) : null;
 
     res.json({ ok: true });
     return next();
@@ -628,11 +987,15 @@ server.post('Supply3dsDeviceData', server.middleware.https, function (req, res, 
     let actionRes = serviceFacade.supply3dsDeviceData(supplyHref, payload);
 
     if (!actionRes || actionRes.error) {
+        const supplyErrorMessage = threeDsHelper.getCheckoutFailureMessage(
+            actionRes,
+            '3DS device data submission failed'
+        );
         threeDsHelper.clearThreeDsSession();
         Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
         res.json({
             error: true,
-            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', '3DS device data failed').toString()
+            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', supplyErrorMessage).toString()
         });
         return next();
     }
@@ -640,7 +1003,7 @@ server.post('Supply3dsDeviceData', server.middleware.https, function (req, res, 
     try {
         let tokenFrom3ds = extractTokenFromPaymentsResponse(actionRes);
         if (tokenFrom3ds) {
-            session.privacy.awpTokenFromPayment = JSON.stringify(tokenFrom3ds);
+            persistTokenSummaryForSession(tokenFrom3ds);
         }
     } catch (e) {
         Logger.getLogger('awp').warn('3DS device data: token parse failed for order {0}: {1}', order.orderNo, e);
@@ -677,19 +1040,22 @@ server.post('Supply3dsDeviceData', server.middleware.https, function (req, res, 
         return next();
     }
 
-    if (!isPaymentsApiOutcomeOk(actionRes) || threeDsHelper.isThreeDsNegative(actionRes, isPaymentsApiOutcomeOk)) {
+    if (!isPaymentsApiOutcomeOk(actionRes) || threeDsHelper.isThreeDsNegative(actionRes, isPaymentsApiOutcomeOk) || threeDsHelper.isScaExemption(actionRes)) {
+        const actionErrorMessage = threeDsHelper.getCheckoutFailureMessage(
+            actionRes,
+            'Payment authentication failed'
+        );
         threeDsHelper.clearThreeDsSession();
         Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
         res.json({
             error: true,
-            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', '3DS authentication failed').toString()
+            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', actionErrorMessage).toString()
         });
         return next();
     }
 
     persistPaymentIdOnOrder(order, actionRes);
 
-    const Site = require('dw/system/Site');
     const fraudSightEnabled = Site.getCurrent().getCustomPreferenceValue('EnableFraudSight');
     if (fraudSightEnabled) {
         persistFraudOnOrder(order, actionRes);
@@ -759,18 +1125,21 @@ server.post('ThreeDSReturn', server.middleware.https, function (req, res, next) 
 
     let actionRes = serviceFacade.complete3dsChallenge(completeHref);
     if (!actionRes || actionRes.error || !isPaymentsApiOutcomeOk(actionRes) || threeDsHelper.isThreeDsNegative(actionRes, isPaymentsApiOutcomeOk)) {
+        const challengeErrorMessage = threeDsHelper.getCheckoutFailureMessage(
+            actionRes,
+            '3DS challenge completion failed'
+        );
         threeDsHelper.clearThreeDsSession();
         Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
         res.render('checkout/3dsReturn', {
-            message: '3DS authentication failed',
-            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', '3DS authentication failed').toString()
+            message: challengeErrorMessage,
+            redirectUrl: URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', challengeErrorMessage).toString()
         });
         return next();
     }
 
     persistPaymentIdOnOrder(order, actionRes);
 
-    const Site = require('dw/system/Site');
     const fraudSightEnabled = Site.getCurrent().getCustomPreferenceValue('EnableFraudSight');
     if (fraudSightEnabled) {
         persistFraudOnOrder(order, actionRes);
@@ -779,7 +1148,7 @@ server.post('ThreeDSReturn', server.middleware.https, function (req, res, next) 
     try {
         let tokenFrom3dsReturn = extractTokenFromPaymentsResponse(actionRes);
         if (tokenFrom3dsReturn) {
-            session.privacy.awpTokenFromPayment = JSON.stringify(tokenFrom3dsReturn);
+            persistTokenSummaryForSession(tokenFrom3dsReturn);
         }
     } catch (e) {
         Logger.getLogger('awp').warn('3DS return: token parse failed for order {0}: {1}', order.orderNo, e);

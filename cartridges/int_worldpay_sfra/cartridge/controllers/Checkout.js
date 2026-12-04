@@ -7,6 +7,7 @@ var consentTracking = require('*/cartridge/scripts/middleware/consentTracking');
 var URLUtils = require('dw/web/URLUtils');
 var ResourceBundle = require('*/cartridge/models/resources');
 var Transaction = require('dw/system/Transaction');
+var Site = require('dw/system/Site');
 var redirectHelpers = require('*/cartridge/scripts/common/redirectHelpers');
 
 /**
@@ -29,6 +30,13 @@ server.prepend('Begin', server.middleware.https, consentTracking.consent,
         var worldpayConstants = require('*/cartridge/scripts/common/worldpayConstants');
         viewData.Resources = Resources;
         var errorMessage = redirectHelpers.getFlashError() || req.querystring.placeerror || null;
+
+        if (Site.getCurrent().getPreferences().getCustom().isRavelinJsEnabled && Site.getCurrent().getPreferences().getCustom().ravelinJsPublicKey) {
+            viewData.ravelin = {
+                publicKey: Site.getCurrent().getPreferences().getCustom().ravelinJsPublicKey,
+                postUrl: URLUtils.https("CheckoutServices-SaveRavelin")
+            }
+        }
 
         viewData.worldpayErrorMessage = errorMessage;
         res.setViewData(viewData);

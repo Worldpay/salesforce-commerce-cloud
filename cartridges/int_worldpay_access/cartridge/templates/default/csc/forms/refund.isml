@@ -2,8 +2,9 @@
    <h3>Payment Refund</h3>
    <div class="card-body card-info-group"> 
       <div class="capture-form">
-         <form action="${URLUtils.url('CscRefund-RefundOrder', 'actionHrefUrlPath', pdict.actionHrefUrlPath)}" method="post">
-            <input type="hidden" name="order_no" value="${pdict.orderID}" />
+         <form action="${URLUtils.https('CscRefund-RefundOrder')}" method="post">
+            <input type="hidden" name="order_no" value="<isprint value="${pdict.orderID}" encoding="htmldoublequote" />" />
+            <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote" />" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote" />" />
             <div class="form-group">
                <button type="submit" class="dw-button dw-button-primary">${Resource.msg('partialrefund.order','worldpaybm',null)}</button>
             </div>

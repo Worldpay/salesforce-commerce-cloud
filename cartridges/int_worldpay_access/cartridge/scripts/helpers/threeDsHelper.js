@@ -165,7 +165,6 @@ function buildThreeDsDeviceData(req) {
     if (sessionData.browserLanguage) data.browserLanguage = String(sessionData.browserLanguage);
     if (sessionData.browserScreenHeight) data.browserScreenHeight = Number(sessionData.browserScreenHeight);
     if (sessionData.browserScreenWidth) data.browserScreenWidth = Number(sessionData.browserScreenWidth);
-    if (sessionData.browserColorDepth) data.browserColorDepth = String(sessionData.browserColorDepth);
     if (sessionData.timeZone || sessionData.timeZone === 0) data.timeZone = String(sessionData.timeZone);
     if (sessionData.browserJavaEnabled !== undefined) data.browserJavaEnabled = !!sessionData.browserJavaEnabled;
     if (sessionData.browserJavascriptEnabled !== undefined) data.browserJavascriptEnabled = !!sessionData.browserJavascriptEnabled;
@@ -213,6 +212,56 @@ function clearThreeDsSession() {
     session.privacy.awp3dsDdc = null;
     session.privacy.awp3dsChallenge = null;
     session.privacy.awp3dsCompleteHref = null;
+    session.privacy.awp3dsDeviceData = null;
+}
+
+/**
+ * Gets the parsed payment response body from a service result.
+ * @param {Object} result - Service result.
+ * @returns {Object|null} Parsed response body.
+ */
+function getPaymentsResponseBody(result) {
+    return result && (result.object || result.raw || result.response)
+        ? (result.object || result.raw || result.response)
+        : null;
+}
+
+/**
+ * Resolves the most precise shopper-facing failure message for the current payment/3DS result.
+ * @param {Object} result - Service result.
+ * @param {string} fallbackMessage - Fallback message.
+ * @returns {string} Shopper-facing failure message.
+ */
+function getCheckoutFailureMessage(result, fallbackMessage) {
+    const body = getPaymentsResponseBody(result);
+    if (body) {
+        const validationError = body.validationErrors
+            && body.validationErrors.length
+            && body.validationErrors[0]
+            && body.validationErrors[0].message;
+
+        if (validationError) return String(validationError);
+        if (body.message) return String(body.message);
+    }
+
+    if (result && result.errorMessage) return String(result.errorMessage);
+
+    return fallbackMessage || 'Payment failed';
+}
+
+/**
+ * SCA Exemption validation
+ * @param {Object} result - The result object from the Payments API
+ * @returns {boolean} - True if rejected
+ */
+function isScaExemption(result) {
+    if (!result) return false;
+
+    const scaExemption = result.object && result.object.exemption;
+    const rejectedStatuses = ['rejected'];
+
+
+    return scaExemption && scaExemption.result && rejectedStatuses.indexOf(scaExemption.result) > -1;
 }
 
 /**
@@ -288,11 +337,17 @@ function handleCheckoutSdkThreeDsResponse(params) {
         return true;
     }
 
-    if (!isPaymentsApiOutcomeOk(payRes) || isThreeDsNegative(payRes, isPaymentsApiOutcomeOk)) {
-        Logger.getLogger('awp').error('AWPRedirect: CheckoutSDK payment failed for order {0}', orderNo);
+    if (!isPaymentsApiOutcomeOk(payRes) || isThreeDsNegative(payRes, isPaymentsApiOutcomeOk) || isScaExemption(payRes)) {
+        Logger.getLogger('awp').error('AWPRedirect: Payment failed for order {0}', orderNo);
         clearThreeDsSession();
         Transaction.wrap(function () { OrderMgr.failOrder(order, true); });
-        res.redirect(URLUtils.url('Checkout-Begin', 'stage', 'payment', 'placeerror', '3DS authentication failed'));
+        res.redirect(URLUtils.url(
+            'Checkout-Begin',
+            'stage',
+            'payment',
+            'placeerror',
+            getCheckoutFailureMessage(payRes, 'Payment authorization failed')
+        ));
         return true;
     }
 
@@ -312,5 +367,7 @@ module.exports = {
     buildThreeDsDeviceData: buildThreeDsDeviceData,
     getOriginFromUrl: getOriginFromUrl,
     clearThreeDsSession: clearThreeDsSession,
-    handleCheckoutSdkThreeDsResponse: handleCheckoutSdkThreeDsResponse
+    getCheckoutFailureMessage: getCheckoutFailureMessage,
+    handleCheckoutSdkThreeDsResponse: handleCheckoutSdkThreeDsResponse,
+    isScaExemption: isScaExemption
 };

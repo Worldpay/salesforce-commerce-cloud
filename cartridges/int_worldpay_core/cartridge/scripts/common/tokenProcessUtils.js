@@ -146,7 +146,7 @@ function addOrUpdateIdentifier(responseData, customerObj, paymentInstrument) {
         newPaymentInstrument = require('*/cartridge/scripts/common/paymentInstrumentUtils').copyPaymentCardToInstrumentfortransID(
             newPaymentInstrument, responseData.cardNumber.valueOf().toString(),
             responseData.cardBrand.valueOf().toString(), Number(responseData.cardExpiryMonth.valueOf()), Number(responseData.cardExpiryYear.valueOf()),
-            responseData.cardHolderName.valueOf().toString(), responseData.transactionIdentifier.valueOf().toString());
+            responseData.cardHolderName.valueOf().toString(), responseData.transactionIdentifier.valueOf().toString(), responseData.supplementaryId.valueOf().toString());
         if (!(newPaymentInstrument && newPaymentInstrument.getCreditCardNumber() && newPaymentInstrument.getCreditCardExpirationMonth() &&
             newPaymentInstrument.getCreditCardExpirationYear() && newPaymentInstrument.getCreditCardType() && newPaymentInstrument.getCreditCardHolder())) {
             Transaction.rollback();

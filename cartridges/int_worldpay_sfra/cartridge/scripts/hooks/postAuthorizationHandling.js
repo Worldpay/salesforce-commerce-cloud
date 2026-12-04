@@ -59,7 +59,8 @@ function postAuthorization(handlePaymentResult, order, options) {
             orderToken: order.orderToken,
             continueUrl: handlePaymentResult.redirectUrl,
             isValidCustomOptionsHPP: handlePaymentResult.isValidCustomOptionsHPP,
-            customOptionsHPPJSON: handlePaymentResult.customOptionsHPPJSON
+            customOptionsHPPJSON: handlePaymentResult.customOptionsHPPJSON,
+            isAllowedRedirect: true
         };
     } else if (handlePaymentResult.redirect && handlePaymentResult.isKlarna) {
         return {
@@ -78,7 +79,8 @@ function postAuthorization(handlePaymentResult, order, options) {
         return {
             error: true,
             cartError: true,
-            redirectUrl: handlePaymentResult.redirectUrl
+            redirectUrl: handlePaymentResult.redirectUrl,
+            isAllowedRedirect: true
         };
     } else if (handlePaymentResult.redirect) {
         return {

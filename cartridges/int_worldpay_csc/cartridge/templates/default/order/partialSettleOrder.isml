@@ -27,14 +27,15 @@
                 </isif>
             </div>
             <isif condition="${(pdict.paymentMethod === 'CREDIT_CARD' || pdict.paymentMethod === 'Worldpay' || pdict.paymentMethod === 'PAYWITHGOOGLE-SSL' || pdict.paymentMethod === 'PAYPAL-EXPRESSL' || pdict.paymentMethod === 'PAYPAL-SSL' || pdict.paymentMethod === 'DW_APPLE_PAY') && pdict.shipmentlength > 1}">
-                <form action="${URLUtils.url('CscWorldpay-PartialSettleOrderAction')}" method="GET" id="klarna-form">
-                    <input type="hidden" value="${productLineItems}" name="selectedLineItems" id="selectedLineItems">
-                    <input type="hidden" value="${shipments}" name="selectedshipments" id="selectedshipments">
+                <form action="${URLUtils.https('CscWorldpay-PartialSettleOrderAction')}" method="POST" id="klarna-form">
+                    <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote"/>" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote"/>"/>
+                    <input type="hidden" value="<isprint value="${productLineItems}" encoding="htmldoublequote"/>" name="selectedLineItems" id="selectedLineItems">
+                    <input type="hidden" value="<isprint value="${shipments}" encoding="htmldoublequote"/>" name="selectedshipments" id="selectedshipments">
                     <div class="col-lg-6 hidden-xs-down order__detail__col">
                         <div class="row">
                             <isif condition="${(order.confirmationStatus.value == pdict.statusConfirmed)|| (!(order.createdBy.equals( 'Customer'))&& order.confirmationStatus.value == 0)}">
                                 <div class="columns small-12 csc-above-left">
-                                    <input type="hidden" name="order_id" value="${order.orderNo}"/>
+                                    <input type="hidden" name="order_id" value="<isprint value="${order.orderNo}" encoding="htmldoublequote"/>"/>
                                     <input type="hidden" name="order_status" value="true"/>
                                     <isif condition="${(order.custom.WorldpayLastEvent ==='AUTHORISED' || order.custom.WorldpayLastEvent ==='SENTFORAUTHORIZATION' || order.custom.WorldpayLastEvent ==='PARTIALLYSETTLED' || order.custom.WorldpayLastEvent ==='PARTIALREFUND') && order.custom.wpgPartialSettleAmount < pdict.amount}" >
                                         <isif condition="${pdict.isPartialCaptureAllowed}">
@@ -157,12 +158,13 @@
                     </div>
                 </form>
             <iselse>
-            <form action="${URLUtils.url('CscWorldpay-PartialSettleOrderAction')}" method="GET">
+            <form action="${URLUtils.https('CscWorldpay-PartialSettleOrderAction')}" method="POST">
+                <input type="hidden" name="<isprint value="${pdict.csrf.tokenName}" encoding="htmldoublequote"/>" value="<isprint value="${pdict.csrf.token}" encoding="htmldoublequote"/>"/>
                 <div class="col-lg-6 hidden-xs-down order__detail__col">
                     <div class="row">
                         <isif condition="${(order.confirmationStatus.value == pdict.statusConfirmed)|| (!(order.createdBy.equals( 'Customer'))&& order.confirmationStatus.value == 0)}">
                             <div class="columns small-12 csc-above-left">
-                                <input type="hidden" name="order_id" value="${order.orderNo}"/>
+                                <input type="hidden" name="order_id" value="<isprint value="${order.orderNo}" encoding="htmldoublequote"/>"/>
                                 <input type="hidden" name="order_status" value="true"/>
                                 <isif condition="${(order.custom.WorldpayLastEvent ==='AUTHORISED' || order.custom.WorldpayLastEvent ==='SENTFORAUTHORIZATION' || order.custom.WorldpayLastEvent ==='PARTIALLYSETTLED' || order.custom.WorldpayLastEvent ==='PARTIALREFUND') && order.custom.wpgPartialSettleAmount < pdict.amount}" >
                                     <isif condition="${pdict.isCaptureAllowed}">

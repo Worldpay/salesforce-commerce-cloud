@@ -31,7 +31,6 @@
 
                     <isinclude template="checkout/billing/addressSelector" />
                     <div class="invalid-feedback"></div>
-                    <input class="cardNumber" type="text" id="cardNumber" style="display:none" />
 
                     <div class="row">
                         <button class="col-6 text-center btn-show-details btn" type="button">${Resource.msg('action.update.address', 'checkout', null)}</button>
@@ -120,18 +119,69 @@
                     </div>
                 </div>
 
-                <isif condition="${pdict.customer.registeredUser && !pdict.order.isReccuring}">
-                    <div class="form-group custom-control custom-checkbox awp-save-card">
-                        <input type="checkbox" class="custom-control-input" id="awpSaveCard" name="awpSaveCard" value="true" />
-                        <label class="custom-control-label" for="awpSaveCard">
-                            <isprint value="${Resource.msg('checkout.card.save', 'worldpay', null)}"/>
-                        </label>
-                    </div>
-                    <input type="hidden" id="awpSaveCardConsent" name="awpSaveCardConsent" value="" />
-                </isif>
-
                 <input type="hidden" name="dwfrm_billing_worldpaySessionState" id="worldpaySessionState" value="" />
             </div>
+
+            <div class="worldpay-apm d-none" data-worldpay-apm
+                data-loading-message="${Resource.msg('checkout.apm.loading', 'worldpay', null)}"
+                data-disabled-message="${Resource.msg('checkout.apm.disabled', 'worldpay', null)}"
+                data-sdk-load-error-message="${Resource.msg('checkout.apm.sdk.load.error', 'worldpay', null)}"
+                data-submit-error-message="${Resource.msg('checkout.apm.submit.error', 'worldpay', null)}"
+                data-timeout-message="${Resource.msg('awp.expired', 'worldpay', null)}"
+                data-qr-start-url="${URLUtils.url('WorldpayAPM-StartQrPayment')}"
+                data-csrf-token-name="${pdict.csrf.tokenName}"
+                data-csrf-token="${pdict.csrf.token}">
+                <div class="form-group required">
+                    <label class="form-control-label" for="worldpay-apm-components">
+                        <isprint value="${Resource.msg('checkout.apm.label', 'worldpay', null)}"/>
+                    </label>
+                    <div id="worldpay-apm-components" class="wp-field-frame"></div>
+                    <small class="form-text text-muted" data-worldpay-apm-loading>
+                        <isprint value="${Resource.msg('checkout.apm.loading', 'worldpay', null)}"/>
+                    </small>
+                    <div class="invalid-feedback" data-worldpay-apm-feedback></div>
+                </div>
+                <input type="hidden" name="dwfrm_billing_worldpayApmSessionHref" id="worldpayApmSessionHref" value="" />
+                <input type="hidden" name="dwfrm_billing_worldpayApmMethod" id="worldpayApmMethod" value="" />
+            </div>
+
+            <div class="worldpay-direct-checkout d-none" data-worldpay-direct-checkout
+                data-card-brand-lookup-url="${URLUtils.url('AWPCheckoutServices-LookupCardBrands')}"
+                data-card-brand-image-url-template="${URLUtils.staticURL('/img/__BRAND__.png')}"
+                data-brand-error-message="${Resource.msg('checkout.card.validation.brand.required', 'worldpay', null)}"
+                data-csrf-token-name="${pdict.csrf.tokenName}"
+                data-csrf-token="${pdict.csrf.token}">
+                <isset name="directCreditFields" value="${pdict.forms.billingForm.creditCardFields}" scope="page" />
+                <div class="form-group ${directCreditFields.cardOwner.mandatory === true ? 'required' : ''} ${directCreditFields.cardOwner.htmlName}">
+                    <label class="form-control-label" for="cardOwner">
+                        <isprint value="${Resource.msg('checkout.card.holder', 'worldpay', null)}"/>
+                    </label>
+                    <input type="text" class="form-control cardOwner" id="cardOwner" autocomplete="cc-name" <isprint value=${directCreditFields.cardOwner.attributes} encoding="off" /> />
+                    <div class="invalid-feedback"></div>
+                </div>
+                <fieldset class="credit-card-form">
+                    <isinclude template="checkout/billing/creditCardForm" />
+                </fieldset>
+                <div class="form-group required awp-direct-card-brand-group d-none" data-awp-direct-card-brand-group>
+                    <label class="form-control-label">
+                        <isprint value="${Resource.msg('checkout.card.brand.pay.using', 'worldpay', null)}"/>
+                    </label>
+                    <div class="awp-direct-card-brands" data-awp-direct-card-brands></div>
+                    <div class="invalid-feedback" data-awp-direct-brand-error></div>
+                </div>
+                <input type="hidden" id="awpDirectPreferredCardBrand" name="dwfrm_billing_awpDirectPreferredCardBrand" value="" />
+                <input type="hidden" id="awpDirectAvailableCardBrands" name="dwfrm_billing_awpDirectAvailableCardBrands" value="" />
+            </div>
+
+            <isif condition="${pdict.customer.registeredUser && !pdict.order.isReccuring}">
+                <div class="form-group custom-control custom-checkbox awp-save-card d-none">
+                    <input type="checkbox" class="custom-control-input" id="awpSaveCard" name="awpSaveCard" value="true" />
+                    <label class="custom-control-label" for="awpSaveCard">
+                        <isprint value="${Resource.msg('checkout.card.save', 'worldpay', null)}"/>
+                    </label>
+                </div>
+                <input type="hidden" id="awpSaveCardConsent" name="awpSaveCardConsent" value="" />
+            </isif>
 
 
             <isif condition="${pdict.customer.registeredUser && pdict.customer.customerPaymentInstruments.length > 0}">
@@ -189,9 +239,11 @@
 <iselse/>
     <script src="https://access.worldpay.com/access-checkout/v2/checkout.js"></script>
 </isif> 
-<script>window.awpCheckoutSdkStyleConfig = <isprint value="${pdict.worldpayCheckoutSdkStylesJSONSafe}" encoding="off" />;</script>
 <script type="application/json" id="awp-checkoutsdk-style-config"><isprint value="${pdict.worldpayCheckoutSdkStylesJSONSafe}" encoding="off" /></script>
+<script type="application/json" id="awp-apm-config"><isprint value="${pdict.worldpayApmConfigJSONSafe}" encoding="off" /></script>
 <script src="${URLUtils.staticURL('/js/awp-checkoutsdk.js')}"></script>
+<script src="${URLUtils.staticURL('/js/worldpay-apm.js')}"></script>
+<script src="${URLUtils.staticURL('/js/awp-direct-checkout.js')}"></script>
 <script src="${URLUtils.staticURL('/js/awp-payment-summary.js')}"></script>
 <script src="${URLUtils.staticURL('/js/awp-saved-cards-toggle.js')}"></script>
 <script src="${URLUtils.staticURL('/js/awp-saved-cards.js')}"></script>

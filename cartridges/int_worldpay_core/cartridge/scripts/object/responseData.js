@@ -225,6 +225,7 @@ ResponseData.prototype =
     if ('payment' in temp) {
     if ('schemeResponse' in temp.payment){
         this.transactionIdentifier =temp.payment.schemeResponse.transactionIdentifier;
+        this.supplementaryId = temp.payment.schemeResponse.supplementaryId
       }
     }
     if ('payment' in temp) {
@@ -246,6 +247,7 @@ ResponseData.prototype =
     this.cvcResultCode="";
     this.avsResultCode="";
     this.transactionIdentifier="";
+    this.supplementaryId="";
     this.aaVPostcodeResultCode="";
     this.aaVAddressResultCode="";
     this.authenticatedShopperID="";

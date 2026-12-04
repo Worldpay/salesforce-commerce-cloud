@@ -7,6 +7,10 @@
       {
         "name": "app.post.auth",
         "script": "./hooks/postAuthorizationHandling"
+      },
+      {
+        "name": "app.worldpay.aft",
+        "script": "./hooks/getFundsTransferData"
       }
     ]
   }

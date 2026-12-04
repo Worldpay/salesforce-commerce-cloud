@@ -27,6 +27,14 @@
                 <externally-managed-flag>false</externally-managed-flag>
                 <min-length>0</min-length>
             </attribute-definition>
+            <attribute-definition attribute-id="processed">
+                <display-name xml:lang="x-default">Processed</display-name>
+                <description xml:lang="x-default">Indicates whether this Worldpay event has been processed successfully.</description>
+                <type>boolean</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
         </attribute-definitions>
         <group-definitions>
             <attribute-group group-id="main">
@@ -36,6 +44,7 @@
                 <attribute attribute-id="orderNo"/>
                 <attribute attribute-id="lastModified" system="true"/>
                 <attribute attribute-id="payload"/>
+                <attribute attribute-id="processed"/>
             </attribute-group>
         </group-definitions>
     </custom-type>

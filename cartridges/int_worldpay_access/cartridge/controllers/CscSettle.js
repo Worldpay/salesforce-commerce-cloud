@@ -2,16 +2,15 @@
 
 var server = require('server');
 var Resource = require('dw/web/Resource');
+const cscHelpers = require('*/cartridge/scripts/helpers/cscHelpers');
 
-server.post('SettleOrder', function (req, res, next) {
+server.post('SettleOrder', cscHelpers.validateFinancialRequest, function (req, res, next) {
     const { postManagePayment } = require('*/cartridge/scripts/service/paymentQueries');
     const params = req.httpParameterMap;
-    const settleHrefUrlPath = params.actionHrefUrlPath.stringValue || '';
     const orderNo = params.order_no && params.order_no.stringValue;
 
-    const OrderMgr = require('dw/order/OrderMgr');
     const Transaction = require('dw/system/Transaction');
-    const order = OrderMgr.getOrder(orderNo);
+    const order = cscHelpers.getValidatedOrder(orderNo, false);
 
     if (!order) {
         res.render('/csc/error', {
@@ -40,8 +39,18 @@ server.post('SettleOrder', function (req, res, next) {
         return;
     }
 
+    const action = cscHelpers.resolveCardAction(order, 'settle');
+    if (action.error || !action.href) {
+        res.render('/csc/error', {
+            errorMessage: Resource.msg('csc.error.query.payment.status', 'worldpaybm', null)
+        });
+        next();
+        return;
+    }
+
     const settleRequest = postManagePayment({
-        paymentHrefPath: settleHrefUrlPath,
+        paymentHrefPath: action.href,
+        actionType: 'settle',
         requestBody: null
     });
 
@@ -63,16 +72,23 @@ server.post('SettleOrder', function (req, res, next) {
     next();
 });
 
-server.post('PartialSettleOrder', function (req, res, next) {
+server.post('PartialSettleOrder', cscHelpers.validateFinancialRequest, function (req, res, next) {
     const {
         postManagePayment
     } = require('*/cartridge/scripts/service/paymentQueries');
     const { checkPartialAmountValue, updatePendingPartialAmount, toMinorUnits } = require('*/cartridge/scripts/helpers/cscHelpers');
     const params = req.httpParameterMap;
     const settledAmountStr = params.settleAmount.stringValue;
-    const settleHrefUrlPath = params.actionHrefUrlPath.stringValue || '';
     const orderNo = params.order_no && params.order_no.stringValue;
-    const currency = params.currency.stringValue || 'EUR';
+    const order = cscHelpers.getValidatedOrder(orderNo, false);
+    if (!order) {
+        res.render('/csc/error', {
+            errorMessage: Resource.msg('csc.error.order.notfound', 'worldpaybm', null)
+        });
+        next();
+        return;
+    }
+    const currency = order.getTotalGrossPrice().getCurrencyCode();
 
     const exponent = 2;
     const settledAmountMinor = toMinorUnits(settledAmountStr, exponent);
@@ -87,9 +103,6 @@ server.post('PartialSettleOrder', function (req, res, next) {
         return;
     }
 
-    const OrderMgr = require('dw/order/OrderMgr');
-    const order = OrderMgr.getOrder(orderNo);
-
     if (order && order.custom.partialPending) {
         res.render('/csc/error', {
             errorMessage: Resource.msg('csc.error.partial.pending', 'worldpaybm', null)
@@ -97,9 +110,18 @@ server.post('PartialSettleOrder', function (req, res, next) {
         next();
         return;
     }
-    
+    const action = cscHelpers.resolveCardAction(order, 'partialSettle');
+    if (action.error || !action.href) {
+        res.render('/csc/error', {
+            errorMessage: Resource.msg('csc.error.query.payment.status', 'worldpaybm', null)
+        });
+        next();
+        return;
+    }
+
     const settleRequest = postManagePayment({
-        paymentHrefPath:settleHrefUrlPath, 
+        paymentHrefPath: action.href,
+        actionType: 'partialSettle',
         requestBody: {
             "value": {
                 "amount": settledAmountMinor,

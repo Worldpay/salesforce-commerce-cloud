@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <metadata xmlns="http://www.demandware.com/xml/impex/metadata/2006-10-31">
+    <type-extension type-id="PaymentMethod">
+        <custom-attribute-definitions>
+            <attribute-definition attribute-id="worldpayAPMCode">
+                <display-name xml:lang="x-default">Worldpay APM Code</display-name>
+                <description xml:lang="x-default">
+                    Worldpay Components SDK payment method identifier.
+                </description>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+            </attribute-definition>
+        </custom-attribute-definitions>
+        <group-definitions>
+            <attribute-group group-id="custom">
+                <display-name xml:lang="x-default">Custom</display-name>
+                <attribute attribute-id="worldpayAPMCode"/>
+            </attribute-group>
+        </group-definitions>
+    </type-extension>
     <type-extension type-id="Basket">
         <custom-attribute-definitions>
             <attribute-definition attribute-id="isRecurring">
@@ -10,9 +28,22 @@
             </attribute-definition>
         </custom-attribute-definitions>
     </type-extension>
-
     <type-extension type-id="Order">
         <custom-attribute-definitions>
+            <attribute-definition attribute-id="aftPurpose">
+                <display-name xml:lang="x-default">AFT Purpose</display-name>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="aftType">
+                <display-name xml:lang="x-default">AFT Type</display-name>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
             <attribute-definition attribute-id="awpFraudOutcome">
                 <display-name xml:lang="x-default">Fraud Outcome</display-name>
                 <type>string</type>
@@ -36,6 +67,12 @@
                 <externally-managed-flag>false</externally-managed-flag>
                 <min-length>0</min-length>
                 <field-length>0</field-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="awpApmFinalizationError">
+                <display-name xml:lang="x-default">Worldpay APM Finalization Error</display-name>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
             <attribute-definition attribute-id="partialPending">
                 <display-name xml:lang="x-default">Partial Pending</display-name>
@@ -206,6 +243,8 @@
                 <attribute attribute-id="latestType" />
                 <attribute attribute-id="latestDate" />
                 <attribute attribute-id="latestAmountValue" />
+                <attribute attribute-id="awpPaymentId" />
+                <attribute attribute-id="awpApmFinalizationError" />
             </attribute-group>
         </group-definitions>
     </type-extension>
@@ -319,6 +358,7 @@
                 <attribute attribute-id="awpPartialCanceledAmountMinor" />
                 <attribute attribute-id="awpLastAction" />
                 <attribute attribute-id="awpPartialCancelResponse" />
+                <attribute attribute-id="awpSessionHref" />
             </attribute-group>
         </group-definitions>
     </type-extension>
@@ -345,6 +385,77 @@
                     </value-definition>
                 </value-definitions>
             </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMEnabled">
+                <display-name xml:lang="x-default">Worldpay APM Enabled</display-name>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMMerchantName">
+                <display-name xml:lang="x-default">Worldpay APM Merchant Name</display-name>
+                <description xml:lang="x-default">Merchant name displayed by Worldpay APM Components, including ACH. Configure the merchant name explicitly.</description>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMComponentsSDKVersion">
+                <display-name xml:lang="x-default">Worldpay APM Components SDK Version</display-name>
+                <description xml:lang="x-default">Version of the Worldpay Components SDK to load, for example 1.241.0.</description>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+                <default-value>1.241.0</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="APMsApiVersion">
+                <display-name xml:lang="x-default">APMs API Version</display-name>
+                <type>string</type>
+                <mandatory-flag>true</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+                <default-value>2024-07-01</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMTheme">
+                <display-name xml:lang="x-default">Worldpay APM Theme</display-name>
+                <type>enum-of-string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <value-definitions>
+                    <value-definition default="true">
+                        <value>default</value>
+                    </value-definition>
+                    <value-definition>
+                        <value>dark</value>
+                    </value-definition>
+                </value-definitions>
+            </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMLayout">
+                <display-name xml:lang="x-default">Worldpay APM Layout</display-name>
+                <type>enum-of-string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <value-definitions>
+                    <value-definition default="true">
+                        <value>accordion</value>
+                    </value-definition>
+                    <value-definition>
+                        <value>tabs</value>
+                    </value-definition>
+                    <value-definition>
+                        <value>solitary</value>
+                    </value-definition>
+                </value-definitions>
+            </attribute-definition>
+            <attribute-definition attribute-id="WorldpayAPMSepaMerchantNumber">
+                <display-name xml:lang="x-default">Worldpay APM SEPA Merchant Number</display-name>
+                <description xml:lang="x-default">Merchant number included in generated SEPA mandate IDs.</description>
+                <type>string</type>
+                <mandatory-flag>true</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>1</min-length>
+            </attribute-definition>
             <attribute-definition attribute-id="EnableFraudSight">
                 <display-name xml:lang="x-default">Enable FraudSight</display-name>
                 <type>boolean</type>
@@ -358,6 +469,20 @@
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
                 <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="isRavelinJsEnabled">
+                <display-name xml:lang="x-default">Enable RaveliJS</display-name>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="ravelinJsPublicKey">
+                <display-name xml:lang="x-default">RavelinJS Public Key</display-name>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
             </attribute-definition>
             <attribute-definition attribute-id="allowRecurringTokenization">
                 <display-name xml:lang="x-default">allow Recurring Tokenization</display-name>
@@ -407,6 +532,53 @@
                 <externally-managed-flag>false</externally-managed-flag>
                 <default-value>false</default-value>
             </attribute-definition>
+            <attribute-definition attribute-id="EnabledWorldpayAFT">
+                <display-name xml:lang="x-default">Enabled Account Funds Transfer</display-name>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="aftPurpose">
+                <display-name xml:lang="x-default">Supported Account Funds Transfer Purpose</display-name>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+                <default-value>businessToBusiness,creditCardRepayment,crypto,stablecoin,cbdc,nft,blockchainNativeToken,crowdLending,debitCard,education,emergency,familySupport,gift,giftCard,gaming,highRiskSecurities,liquidAssets,medical,payroll,salary,prepaidCard,savings,travel</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="aftTypes">
+                <display-name xml:lang="x-default">Supported Account Funds Transfer Types</display-name>
+                <type>string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+                <default-value>accountToAccount,cash,disbursement,purchase</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="EnableSCAExemption">
+                <display-name xml:lang="x-default">Enable SCA Exemption</display-name>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="SCAExemptionCapability">
+                <display-name xml:lang="x-default">SCA Exemption Capability</display-name>
+                <type>enum-of-string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <value-definitions>
+                    <value-definition default="true">
+                        <value>authorizationAndAuthentication</value>
+                    </value-definition>
+                    <value-definition>
+                        <value>authenticationOnly</value>
+                    </value-definition>
+                    <value-definition>
+                        <value>authorizationOnly</value>
+                    </value-definition>
+                </value-definitions>
+            </attribute-definition>
             <attribute-definition attribute-id="EnableSaveCards">
                 <display-name xml:lang="x-default">Enable Save Cards</display-name>
                 <type>boolean</type>
@@ -445,7 +617,7 @@
             <attribute-definition attribute-id="WPApiVersion">
                 <display-name xml:lang="x-default">Worldpay API Version</display-name>
                 <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
+                <mandatory-flag>true</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
                 <min-length>0</min-length>
                 <default-value>2024-06-01</default-value>
@@ -592,21 +764,6 @@
                 <min-length>0</min-length>
                 <field-length>0</field-length>
             </attribute-definition>
-            <attribute-definition attribute-id="ValidateIPAddress">
-                <display-name xml:lang="x-default">Validate IP Address</display-name>
-                <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <default-value>false</default-value>
-            </attribute-definition>
-            <attribute-definition attribute-id="WorldpayNotificationIPAddresses">
-                <display-name xml:lang="x-default">WorldpayNotificationIPAddresses</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-                <default-value>34.246.73.11;52.215.22.123;52.31.61.0;18.130.125.132;35.176.91.145;52.56.235.128;18.185.7.67;18.185.134.117;18.185.158.215;52.48.6.187;34.243.65.63;3.255.13.18;3.251.36.74;63.32.208.6;52.19.45.138;3.11.50.124;3.11.213.43;3.14.190.43;3.121.172.32;3.125.11.252;3.126.98.120;3.139.153.185;3.139.255.63;13.200.51.10;13.200.56.25;13.232.151.127;34.236.63.10;34.253.172.98;35.170.209.108;35.177.246.6;52.4.68.25;52.51.12.88;108.129.30.203</default-value>
-            </attribute-definition>
         </custom-attribute-definitions>
         <group-definitions>
             <attribute-group group-id="AWP-Core">
@@ -621,6 +778,8 @@
                 <attribute attribute-id="AWPEnableConfigurableLabels"/>
                 <attribute attribute-id="Narrative"/>
                 <attribute attribute-id="EnableThreeDs"/>
+                <attribute attribute-id="EnableSCAExemption"/>
+                <attribute attribute-id="SCAExemptionCapability"/>
                 <attribute attribute-id="EnableSaveCards"/>
                 <attribute attribute-id="HPPShowCardIcons"/>
                 <attribute attribute-id="HPPShowCardholderName"/>
@@ -628,6 +787,18 @@
                 <attribute attribute-id="UserAgent"/>
                 <attribute attribute-id="WPApiVersion"/>
                 <attribute attribute-id="allowRecurringTokenization"/>
+                <attribute attribute-id="isRavelinJsEnabled"/>
+                <attribute attribute-id="ravelinJsPublicKey"/>
+            </attribute-group>
+            <attribute-group group-id="AWP-Components-APM">
+                <display-name xml:lang="x-default">Components APM</display-name>
+                <attribute attribute-id="WorldpayAPMEnabled"/>
+                <attribute attribute-id="WorldpayAPMMerchantName"/>
+                <attribute attribute-id="WorldpayAPMComponentsSDKVersion"/>
+                <attribute attribute-id="APMsApiVersion"/>
+                <attribute attribute-id="WorldpayAPMTheme"/>
+                <attribute attribute-id="WorldpayAPMLayout"/>
+                <attribute attribute-id="WorldpayAPMSepaMerchantNumber"/>
             </attribute-group>
             <attribute-group group-id="AWP-CheckoutSDK-Styling">
                 <display-name xml:lang="x-default">Checkout SDK Styling</display-name>
@@ -648,6 +819,12 @@
                 <attribute attribute-id="CheckoutSdkInvalidFontWeight"/>
                 <attribute attribute-id="CheckoutSdkOnFocusFontWeight"/>
             </attribute-group>
+            <attribute-group group-id="AWP-AFT">
+                <display-name xml:lang="x-default">AFW-AFT</display-name>
+                <attribute attribute-id="EnabledWorldpayAFT"/>
+                <attribute attribute-id="aftTypes"/>
+                <attribute attribute-id="aftPurpose"/>
+            </attribute-group>
             <attribute-group group-id="worldpayAccessJobEmail">
                 <display-name xml:lang="x-default">Access Notifications Job Email</display-name>
                 <attribute attribute-id="EnableJobMailerService" />
@@ -655,14 +832,13 @@
                 <attribute attribute-id="NotifyJobMailFrom" />
                 <attribute attribute-id="NotifyJobMailCC" />
             </attribute-group>
-            <attribute-group group-id="worldpayAccessNotification">
-                <display-name xml:lang="x-default">Access Notifications IP validation</display-name>
-                <attribute attribute-id="ValidateIPAddress" />
-                <attribute attribute-id="WorldpayNotificationIPAddresses" />
+            <attribute-group group-id="ravelin">
+                <display-name xml:lang="x-default">Ravelin</display-name>
+                <attribute attribute-id="isRavelinJsEnabled"/>
+                <attribute attribute-id="ravelinJsPublicKey"/>
             </attribute-group>
         </group-definitions>
     </type-extension>
-
     <type-extension type-id="Product">
         <custom-attribute-definitions>
             <attribute-definition attribute-id="isAllowRecurring">

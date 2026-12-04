@@ -179,10 +179,10 @@ function persistSelectedUUIDToSession(req) {
 function mergeFieldErrors(a, b) {
     const out = {};
     Object.keys(a).forEach(function (k) {
-        if (Object.hasOwn(a, k)) out[k] = a[k];
+        if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
     });
     Object.keys(b).forEach(function (k) {
-        if (Object.hasOwn(b, k)) out[k] = b[k];
+        if (Object.prototype.hasOwnProperty.call(b, k)) out[k] = b[k];
     });
     return out;
 }
@@ -259,6 +259,108 @@ function readCardholderName(req) {
     return '';
 }
 
+/**
+ * Normalizes a cardholder name for transient storage.
+ * @param {string} value - Raw cardholder name.
+ * @returns {string} Normalized value.
+ */
+function normalizeCardholderName(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Clears transient Checkout SDK data from session privacy storage.
+ */
+function clearCheckoutSdkTransientData() {
+    session.privacy.awpCheckoutSdkSessionHref = '';
+    session.privacy.awpCheckoutSdkCardHolderName = '';
+}
+
+/**
+ * Clears transient APM data from session privacy storage.
+ */
+function clearApmTransientData() {
+    session.privacy.awpApmMethod = '';
+}
+
+/**
+ * Stores transient Checkout SDK data in session privacy storage.
+ * @param {string} sessionHref - Checkout SDK session href.
+ * @param {string} cardholderName - Checkout SDK cardholder name.
+ */
+function storeCheckoutSdkTransientData(sessionHref, cardholderName) {
+    session.privacy.awpCheckoutSdkSessionHref = sessionHref ? String(sessionHref) : '';
+    session.privacy.awpCheckoutSdkCardHolderName = cardholderName ? normalizeCardholderName(cardholderName) : '';
+}
+
+/**
+ * Stores transient APM data in session privacy storage.
+ * @param {string} method - Selected APM method code.
+ */
+function storeApmTransientData(method) {
+    session.privacy.awpApmMethod = method ? String(method).trim() : '';
+}
+
+/**
+ * Reads the Worldpay APM session href from the request object.
+ * @param {Object} req - The request object containing form or httpParameterMap data.
+ * @returns {string} The session href string, or an empty string if not available.
+ */
+function readWorldpayApmSessionHref(req) {
+    try {
+        if (req.form) {
+            if (req.form.dwfrm_billing_worldpayApmSessionHref) {
+                return String(req.form.dwfrm_billing_worldpayApmSessionHref).trim();
+            }
+            if (req.form.worldpayApmSessionHref) {
+                return String(req.form.worldpayApmSessionHref).trim();
+            }
+        }
+
+        if (req.httpParameterMap) {
+            const p1 = req.httpParameterMap.dwfrm_billing_worldpayApmSessionHref;
+            if (p1 && p1.value) return String(p1.stringValue).trim();
+
+            const p2 = req.httpParameterMap.worldpayApmSessionHref;
+            if (p2 && p2.value) return String(p2.stringValue).trim();
+        }
+    } catch (e) {
+        Logger.getLogger('awp').error('readWorldpayApmSessionHref error: {0}', e);
+    }
+
+    return '';
+}
+
+/**
+ * Reads the selected Worldpay APM method from the request object.
+ * @param {Object} req - The request object containing form or httpParameterMap data.
+ * @returns {string} The selected APM method code, or an empty string if not available.
+ */
+function readWorldpayApmMethod(req) {
+    try {
+        if (req.form) {
+            if (req.form.dwfrm_billing_worldpayApmMethod) {
+                return String(req.form.dwfrm_billing_worldpayApmMethod).trim();
+            }
+            if (req.form.worldpayApmMethod) {
+                return String(req.form.worldpayApmMethod).trim();
+            }
+        }
+
+        if (req.httpParameterMap) {
+            const p1 = req.httpParameterMap.dwfrm_billing_worldpayApmMethod;
+            if (p1 && p1.value) return String(p1.stringValue).trim();
+
+            const p2 = req.httpParameterMap.worldpayApmMethod;
+            if (p2 && p2.value) return String(p2.stringValue).trim();
+        }
+    } catch (e) {
+        Logger.getLogger('awp').error('readWorldpayApmMethod error: {0}', e);
+    }
+
+    return '';
+}
+
 
 /* eslint-disable consistent-return */
 server.prepend(
@@ -266,10 +368,18 @@ server.prepend(
     server.middleware.https,
     csrfProtection.validateAjaxRequest,
     function (req, res, next) {
+        const directCheckoutHelper = require('*/cartridge/scripts/helpers/directCheckoutHelper');
         const paymentForm = server.forms.getForm('billing');
         const pmVal = paymentForm && paymentForm.paymentMethod ? paymentForm.paymentMethod.value : null;
+        const isCheckoutSdk = String(pmVal) === String(awpConstants.WORLDPAY_CHECKOUTSDK);
+        const isWorldpayApm = String(pmVal) === String(awpConstants.WORLDPAY_APM);
+        const isDirectCard = String(pmVal) === String(awpConstants.CREDIT_CARD_WORLDPAY);
 
-        const isWorldpay = String(pmVal) === String(awpConstants.WORLDPAY) || String(pmVal) === String(awpConstants.GOOGLEPAY) || String(pmVal) === String(awpConstants.WORLDPAY_CHECKOUTSDK);
+        const isWorldpay = String(pmVal) === String(awpConstants.WORLDPAY)
+            || String(pmVal) === String(awpConstants.GOOGLEPAY)
+            || isCheckoutSdk
+            || isWorldpayApm
+            || isDirectCard;
         if (!isWorldpay) {
             return next();
         }
@@ -293,10 +403,11 @@ server.prepend(
         }
 
         const viewData = buildViewDataFromForm(paymentForm, pmVal);
-        if (String(pmVal) === String(awpConstants.WORLDPAY_CHECKOUTSDK)) {
+        if (isCheckoutSdk) {
             const wps = readWorldpaySessionState(req);
             if (wps) {
                 viewData.paymentInformation.worldpaySessionState = wps;
+                storeCheckoutSdkTransientData(wps, '');
             } else {
                 let savedChoice = '';
                 if (req.form && req.form.awpSavedChoice) savedChoice = String(req.form.awpSavedChoice);
@@ -306,12 +417,16 @@ server.prepend(
                 if (savedChoice !== 'saved') {
                     Logger.getLogger('awp').warn('SubmitPayment: missing worldpaySessionState in request for CheckoutSDK');
                 }
+                clearCheckoutSdkTransientData();
             }
 
             const chnRaw = readCardholderName(req);
-            const chn = chnRaw ? String(chnRaw).replace(/\s+/g, ' ').trim() : '';
+            const chn = normalizeCardholderName(chnRaw);
             if (chn) {
                 viewData.paymentInformation.wpCardholderName = chn;
+                storeCheckoutSdkTransientData(viewData.paymentInformation.worldpaySessionState || session.privacy.awpCheckoutSdkSessionHref, chn);
+            } else {
+                Logger.getLogger('awp').warn('SubmitPayment: missing wpCardholderName in request for CheckoutSDK');
             }
 
             let saveCard = false;
@@ -339,6 +454,78 @@ server.prepend(
             viewData.paymentInformation.awpSaveCard = !!(saveCard && consent);
             viewData.paymentInformation.awpSavedChoice = choice || '';
             session.privacy.awpSaveCardIntent = viewData.paymentInformation.awpSaveCard ? 'true' : '';
+
+            if (viewData.paymentInformation.awpSavedChoice === 'saved') {
+                clearCheckoutSdkTransientData();
+            }
+        } else if (isDirectCard) {
+            clearCheckoutSdkTransientData();
+            clearApmTransientData();
+            const directValidation = directCheckoutHelper.readCardData(req);
+            let choice = '';
+            let saveCard = false;
+            let consent = false;
+
+            if (req.form) {
+                if (req.form.awpSavedChoice) choice = String(req.form.awpSavedChoice);
+                if (req.form.awpSaveCard) saveCard = String(req.form.awpSaveCard) === 'true';
+                if (req.form.awpSaveCardConsent) consent = String(req.form.awpSaveCardConsent) === 'true';
+            }
+
+            if (req.httpParameterMap) {
+                if (req.httpParameterMap.awpSavedChoice && req.httpParameterMap.awpSavedChoice.value) {
+                    choice = String(req.httpParameterMap.awpSavedChoice.stringValue);
+                }
+                if (req.httpParameterMap.awpSaveCard && req.httpParameterMap.awpSaveCard.value) {
+                    saveCard = String(req.httpParameterMap.awpSaveCard.stringValue) === 'true';
+                }
+                if (req.httpParameterMap.awpSaveCardConsent && req.httpParameterMap.awpSaveCardConsent.value) {
+                    consent = String(req.httpParameterMap.awpSaveCardConsent.stringValue) === 'true';
+                }
+            }
+
+            if (choice !== 'saved' && !directValidation.isValid) {
+                res.json({
+                    form: paymentForm,
+                    fieldErrors: directValidation.fieldErrors,
+                    serverErrors: [],
+                    error: true
+                });
+                this.emit('route:Complete', req, res);
+                return null;
+            }
+
+            viewData.paymentInformation.awpSaveCard = !!(saveCard && consent);
+            viewData.paymentInformation.awpSavedChoice = choice || '';
+            session.privacy.awpSaveCardIntent = viewData.paymentInformation.awpSaveCard ? 'true' : '';
+        } else if (isWorldpayApm) {
+            clearCheckoutSdkTransientData();
+
+            const apmSessionHref = readWorldpayApmSessionHref(req);
+            const apmMethod = readWorldpayApmMethod(req);
+
+            const isQrMethod = require('*/cartridge/scripts/helpers/qrApmHelper').isQrMethod(apmMethod);
+
+            if (!apmMethod || (!isQrMethod && !apmSessionHref)) {
+                clearApmTransientData();
+                res.json({
+                    form: paymentForm,
+                    fieldErrors: [],
+                    serverErrors: [Resource.msg('checkout.apm.submit.error', 'worldpay', null)],
+                    error: true
+                });
+                this.emit('route:Complete', req, res);
+                return null;
+            }
+
+            if (apmSessionHref) {
+                viewData.paymentInformation.worldpayApmSessionHref = apmSessionHref;
+            }
+            viewData.paymentInformation.worldpayApmMethod = apmMethod;
+            storeApmTransientData(apmMethod);
+        } else {
+            clearCheckoutSdkTransientData();
+            clearApmTransientData();
         }
 
         persistSelectedUUIDToSession(req);
@@ -530,9 +717,27 @@ server.prepend('PlaceOrder', server.middleware.https, function (req, res, next) 
             return;
         }
 
-        const isWorldpay = String(pmId) === String(awpConstants.WORLDPAY) || String(pmId) === String(awpConstants.GOOGLEPAY) || isPaymentMethod(pmId, awpConstants.WORLDPAY_CHECKOUTSDK);
+        const isWorldpay = String(pmId) === String(awpConstants.WORLDPAY)
+            || String(pmId) === String(awpConstants.GOOGLEPAY)
+            || isPaymentMethod(pmId, awpConstants.WORLDPAY_CHECKOUTSDK)
+            || isPaymentMethod(pmId, awpConstants.WORLDPAY_APM)
+            || isPaymentMethod(pmId, awpConstants.CREDIT_CARD_WORLDPAY);
         if (!isWorldpay) {
             return next();
+        }
+
+        if (isPaymentMethod(pmId, awpConstants.WORLDPAY_APM)) {
+            const selectedApmMethod = String(session.privacy.awpApmMethod || '');
+            if (require('*/cartridge/scripts/helpers/qrApmHelper').isQrMethod(selectedApmMethod)) {
+                res.json({
+                    error: true,
+                    qrPaymentRequired: true,
+                    fieldErrors: [],
+                    serverErrors: [Resource.msg('checkout.apm.submit.error', 'worldpay', null)]
+                });
+                this.emit('route:Complete', req, res);
+                return;
+            }
         }
 
         const validation = validateBasketSafe(currentBasket);
@@ -560,6 +765,8 @@ server.prepend('PlaceOrder', server.middleware.https, function (req, res, next) 
             return;
         }
 
+        session.privacy.currentOrderNo = order.orderNo;
+
         try {
             const pm = PaymentMgr.getPaymentMethod(pmId);
             const processor = pm && pm.getPaymentProcessor ? pm.getPaymentProcessor() : null;
@@ -577,7 +784,11 @@ server.prepend('PlaceOrder', server.middleware.https, function (req, res, next) 
             Logger.getLogger('awp').warn('Could not preset paymentTransaction: {0}', e);
         }
 
-        const redirectUrl = URLUtils.url('AWPCheckoutServices-Redirect', 'orderNo', order.orderNo).toString();
+        const redirectUrl = URLUtils.url(
+            'AWPCheckoutServices-Redirect',
+            'orderNo', order.orderNo,
+            'orderToken', order.orderToken
+        ).toString();
 
         res.json({
             error: false,

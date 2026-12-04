@@ -34,9 +34,11 @@ server.prepend('DeletePayment', userLoggedIn.validateLoggedInAjax, function (req
             const del = tokenFacade.deleteTokenByHref(String(href));
 
             if (del && del.error) {
-                Logger.getLogger('awp').warn('DeletePayment: token delete failed UUID={0} href={1}', UUID, href);
+                Logger.getLogger('awp').warn('DeletePayment: token delete failed UUID={0}', UUID);
                 return next();
             }
+
+            Logger.getLogger('awp').info('DeletePayment: token deleted UUID={0}', UUID);
 
             if (wallet.getPaymentInstruments().length === 0) {
                 res.json({

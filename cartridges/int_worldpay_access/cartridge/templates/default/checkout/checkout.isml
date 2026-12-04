@@ -20,6 +20,8 @@
         window.awpSaveDeviceDataUrl = '${URLUtils.https("AWPCheckoutServices-SaveDeviceData")}';
     </script>
 
+    <isinclude template="checkout/ravelin" />
+
     <isif condition="${pdict.reportingURLs && pdict.reportingURLs.length}">
         <isinclude template="reporting/reportingUrls" />
     </isif>

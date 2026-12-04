@@ -21,7 +21,7 @@ function getProfile(profile) {
             lastName: profile.lastName,
             email: profile.email,
             phone: Object.prototype.hasOwnProperty.call(profile, 'phone') ? profile.phone : profile.phoneHome,
-            password: '********'
+            password: ''
         };
     } else {
         result = null;

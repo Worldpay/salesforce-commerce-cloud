@@ -49,6 +49,7 @@ server.post('CreateOrder',
         });
 
         var order = COHelpers.createOrder(currentBasket);
+        session.privacy.currentOrderToken = order.getOrderToken();
         var piObject = checkoutHelper.getPaypaymentInstruments(order);  
         var orderamount = utils.calculateNonGiftCertificateAmount(order);
         var authorizeOrderResult = serviceFacade.authorizeOrderService(orderamount, order, piObject.pi, order.customer, piObject.paymentMthd);
@@ -74,8 +75,19 @@ server.post('OnApprove',
         var requestBodyAsString = req.httpParameterMap.requestBodyAsString;
         var params = requestBodyAsString ? JSON.parse(requestBodyAsString) : null;
         var orderID = params && params.orderID ? params.orderID : null;
+        var orderNo = session.privacy.currentOrderNo;
+        var orderToken = session.privacy.currentOrderToken;
+        var order = null;
 
-        if (!orderID) {
+        if (orderID && typeof orderNo === 'string' && orderID === orderNo && typeof orderToken === 'string' && orderToken) {
+            try {
+                order = OrderMgr.getOrder(orderNo, orderToken);
+            } catch (e) {
+                order = null;
+            }
+        }
+
+        if (!order) {
             res.json({
                 success: false,
                 errorMessage: Resource.msg('error.technical', 'checkout', null)
@@ -84,13 +96,18 @@ server.post('OnApprove',
             return next();
         }
 
-        var approveServiceResult = serviceFacade.approveService(orderID);
-        var order = OrderMgr.getOrder(orderID);
+        if (order.getStatus().value === Order.ORDER_STATUS_FAILED) {
+            res.redirect(URLUtils.https('Cart-Show'));
+
+            return next();
+        }
+
+        var approveServiceResult = serviceFacade.approveService(orderNo);
 
         if (approveServiceResult.error) {
             // fail order and show error message
             
-            if (order) {
+            if (order.getStatus().value === Order.ORDER_STATUS_CREATED) {
                 Transaction.wrap(function () {
                     OrderMgr.failOrder(order, true);
                 });
@@ -100,12 +117,6 @@ server.post('OnApprove',
                 success: false,
                 errorMessage: Resource.msg('error.technical', 'checkout', null)
             });
-
-            return next();
-        }
-
-        if (!order || order.getStatus().value === Order.ORDER_STATUS_FAILED) {
-            res.redirect(URLUtils.https('Cart-Show'));
 
             return next();
         }
@@ -126,6 +137,7 @@ server.post('OnApprove',
         if (!empty(session.privacy.currentOrderNo)) {
             delete session.privacy.currentOrderNo;
         }
+        delete session.privacy.currentOrderToken;
     
     
         res.json({

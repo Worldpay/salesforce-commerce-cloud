@@ -132,6 +132,21 @@ div.payment-information {
 }
 
 div.data-checkout-stage {
+    &.worldpay-qr-payment-active {
+        .card.payment-form {
+            display: block;
+        }
+
+        button.place-order {
+            display: none;
+        }
+
+        .edit-button {
+            pointer-events: none;
+            opacity: 0.5;
+        }
+    }
+
     &[data-checkout-stage='submitted'] {
         .edit-button {
             display: none;

@@ -22,6 +22,7 @@
     var TOKENIZATION_SPECIFICATION;
     var baseCardPaymentMethod;
     var cardPaymentMethod;
+    var countryCode
 
     var shippingMethods = {
         defaultSelectedOptionId: '',
@@ -60,6 +61,7 @@
         gatewayMerchantName = getInputValue('gatewayMerchantName');
         googlePayEnvironment = getInputValue('googlePayEnvironment');
         currencyCode = getInputValue('currencyCode');
+        countryCode = getInputValue('countryCode');
         isPdpPage = getInputValue('isPdpPage') || 'null';
 
         TOKENIZATION_SPECIFICATION = {
@@ -170,6 +172,7 @@
                     price: taxTotal
                 }
             ],
+            currencyCode: currencyCode,
             currencyCode: currencyCode,
             totalPriceStatus: 'FINAL',
             totalPrice: grossTotal,

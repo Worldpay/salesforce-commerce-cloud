@@ -13,7 +13,6 @@
     <isif condition="${pdict.reportingURLs && pdict.reportingURLs.length}">
         <isinclude template="reporting/reportingUrls" />
     </isif>
-
     <h1 class="page-title">
         ${pdict.order.Resources.getResource('title.checkout', 'checkout')}
     </h1>
