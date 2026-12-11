@@ -65,23 +65,42 @@ function getCscURL(baseURL, href, operation, paymentId) {
         apmQuery: /^\/apmPayments\/[^/]+$/,
         apmSettle: /^\/apmPayments\/[^/]+\/settlements$/,
         apmReverse: /^\/apmPayments\/[^/]+\/reversals$/,
-        apmPartialReverse: /^\/apmPayments\/[^/]+\/partialReversals$/
+        apmPartialReverse: /^\/apmPayments\/[^/]+\/(?:reversals|partialReversals)$/
     };
     if (operation === 'queryList') {
-        if (!/^\/paymentQueries\/payments\?transactionReference=[^&]+(?:&entityReference=[^&]+)?$/.test(path)) return null;
+        if (!/^\/paymentQueries\/payments\?transactionReference=[^&]+(?:&entityReference=[^&]+)?$/.test(path)) {
+            return null;
+        }
     } else {
-        if (!Object.prototype.hasOwnProperty.call(patterns, operation) || !patterns[operation].test(path)) return null;
+        if (!Object.prototype.hasOwnProperty.call(patterns, operation)
+            || !patterns[operation].test(path)) {
+            return null;
+        }
+
         const segments = path.substring(1).split('/');
+
         try {
             if (segments.some(function (segment) {
                 const decoded = decodeURIComponent(segment);
-                return !/^[A-Za-z0-9._~%+=:-]+$/.test(segment) || !/^[A-Za-z0-9._~+=:-]+$/.test(decoded) || decoded === '.' || decoded === '..';
-            })) return null;
+
+                return !/^[A-Za-z0-9._~%+=:-]+$/.test(segment)
+                    || !/^[A-Za-z0-9._~+=:-]+$/.test(decoded)
+                    || decoded === '.'
+                    || decoded === '..';
+            })) {
+                return null;
+            }
+
+            if (operation.indexOf('apm') === 0) {
+                if (!paymentId || decodeURIComponent(segments[1]) !== String(paymentId)) {
+                    return null;
+                }
+            }
         } catch (e) {
             return null;
         }
-        if (operation.indexOf('apm') === 0 && (!paymentId || segments[1] !== encodeURIComponent(String(paymentId)))) return null;
     }
+
     return origin + path;
 }
 
