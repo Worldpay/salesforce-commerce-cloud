@@ -27,7 +27,7 @@ function getPaymentCardToken(customerPaymentInstruments, cardNumber, cardType, e
             }
         }
     } catch (ex) {
-        Logger.getLogger('worldpay').error('GetPaymentCardToken error recieved : ' + ex.message);
+        Logger.getLogger('worldpay').error('GetPaymentCardToken error received : ' + ex.message);
         return { success: false, paymentTokenID: paymentTokenID, matchedCustomerPaymentInstrument: matchedCustomerPaymentInstrument };
     }
     return { success: true, paymentTokenID: paymentTokenID, matchedCustomerPaymentInstrument: matchedCustomerPaymentInstrument };

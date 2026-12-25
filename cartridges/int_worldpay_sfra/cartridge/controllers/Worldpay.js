@@ -808,7 +808,7 @@ server.get('GetNotificationUpdates', server.middleware.https, function (req, res
             } catch (ex) {
                 errorCode = worldpayConstants.NOTIFYERRORCODE115;
                 errorJson = utils.getErrorJson(errorCode);
-                Logger.getLogger("worldpay").error("Order Notification : Get All Status Update Notifications recieved : " + errorCode + " : " + errorMessage + " : " + ex);
+                Logger.getLogger("worldpay").error("Order Notification : Get All Status Update Notifications received : " + errorCode + " : " + errorMessage + " : " + ex);
                 res.render('/errorjson', {
                     errorJson: errorJson
                     }

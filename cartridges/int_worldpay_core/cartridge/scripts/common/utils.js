@@ -652,7 +652,7 @@ function sendEmailNotification(order) {
 }
 
 /**
- * Add custom object entry for order notification recieved
+ * Add custom object entry for order notification received
  * @param {string} xmlString - xml arrived for custom object notification
  * @return {Object} returns an json object
  */

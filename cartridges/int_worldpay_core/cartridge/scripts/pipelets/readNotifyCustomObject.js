@@ -1,7 +1,7 @@
 /**
 * Demandware Script File
-* This script reads the custom object based on customObjectID , reads the xnlstring in that custom Object
-* and returns the changed status recieved in status notification
+* This script reads the custom object based on customObjectID , reads the xmlString in that custom Object
+* and returns the changed status received in status notification
 *
 *   @input customObjectID :  String
 *   @output changedStatus : String

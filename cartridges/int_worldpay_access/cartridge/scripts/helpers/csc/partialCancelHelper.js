@@ -149,7 +149,7 @@ function markPartialCancelOMS(order, cancelDetails, amountMinor, partialCancelRe
 
         let custom = order.custom;
         custom.awpPartialCancelRequested = true;
-        custom.awpPartialCancelAmountMinor = (custom.wpPartialCancelAmountMinor || 0) + amountMinor;
+        custom.awpPartialCancelAmountMinor = (custom.awpPartialCancelAmountMinor || 0) + amountMinor;
     });
 }
 
