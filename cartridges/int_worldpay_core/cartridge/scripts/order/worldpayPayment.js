@@ -752,7 +752,7 @@ function nominalValueCancelrequest(creditcardtype, nominalCardAmount, isNominalA
             if (enableErrorMailService) {
                 utils.sendErrorNotification(orderNo, worldpayConstants.NOMINAL_VALUE_CHECK_FAILED, paymentMthd);
             }
-            Logger.getLogger('worldpay').debug('worldpay-cscCancel error recieved: ErrorCode : ' + result.errorCode +
+            Logger.getLogger('worldpay').debug('worldpay-cscCancel error received: ErrorCode : ' + result.errorCode +
                 ' : Error Message : ' + errorMessage);
             return { error: true };
         }
@@ -831,7 +831,7 @@ function updateToken(paymentInstrument, customer) {
             }
             setCardToken(creditCardInstrument, wallet, paymentInstrument);
         } catch (ex) {
-            Logger.getLogger('worldpay').error('worldpay-UpdateToken error recieved : ' + ex.message);
+            Logger.getLogger('worldpay').error('worldpay-UpdateToken error received : ' + ex.message);
         }
     }
     return serviceResponses;

@@ -55,7 +55,7 @@ function createFolder(folder) {
 /**
  * This Method writes to notify log.
  * @param {dw.util.ArrayList} errorList  of errors in errorList.
- * @return {Object} returns an jsosn object with status.
+ * @return {Object} returns a JSON object with status.
  */
 function writeToNotifyLog(errorList) {
     var notifyLogFolderName = 'OrderNotificationsLog';

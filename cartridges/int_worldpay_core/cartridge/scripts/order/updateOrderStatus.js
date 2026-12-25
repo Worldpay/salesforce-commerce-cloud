@@ -1,7 +1,7 @@
 /**
  * Demandware Script File
  * This script updates the OrderStatus,ExportStatus, PaymentStatus , ConfirmationStatus in Order
- * Object depending on the changed status notification recieved. It also prepends the status
+ * Object depending on the changed status notification received. It also prepends the status
  * and timestamp to the statusHistory.
  *
  * @input Order : dw.order.Order The order.
@@ -75,7 +75,7 @@ function handleRefund(order, responseAmount) {
 
 /**
  * This script updates the OrderStatus,ExportStatus, PaymentStatus , ConfirmationStatus in Order
- * Object depending on the changed status notification recieved. It also prepends the status
+ * Object depending on the changed status notification received. It also prepends the status
  * and timestamp to the statusHistory.
  * @param {dw.order.Order} orderToBeUpdated - Current users's Order
  * @param {Object} response - Response
